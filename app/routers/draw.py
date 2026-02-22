@@ -613,6 +613,81 @@ def draw_text_path(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
                 current_dist += char_width + letter_spacing
 
 
+def draw_text_box(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw text centered in a box - convenient helper for captions/labels.
+    
+    Props:
+        x, y: top-left corner of box
+        width, height: box dimensions
+        text: text to display (can include \\n for multiple lines)
+        font_size: text size (default 14)
+        font_family: font name (default "Comic Sans MS")
+        fill: text color (default black)
+        bg: background color (default "#f5f5dc" / beige)
+        stroke: border color (default black)
+        stroke_width: border width (default 1)
+        padding: inner padding (default 5)
+        valign: vertical align - "top", "center", "bottom" (default "center")
+    """
+    x, y = elem.get("x", 0), elem.get("y", 0)
+    width = elem.get("width", 100)
+    height = elem.get("height", None)  # Auto-calculate if not provided
+    text = elem.get("text", "")
+    font_size = elem.get("font_size", 14)
+    font_family = elem.get("font_family", "Comic Sans MS")
+    fill = parse_color(elem.get("fill", "#000000"))
+    bg = parse_color(elem.get("bg", "#f5f5dc"))
+    stroke = parse_color(elem.get("stroke", "#000000"))
+    stroke_width = elem.get("stroke_width", 1)
+    padding = elem.get("padding", 5)
+    valign = elem.get("valign", "center")
+    
+    # Load font
+    font = None
+    font_paths = [
+        f"/System/Library/Fonts/{font_family}.ttf",
+        f"/System/Library/Fonts/{font_family}.ttc",
+        f"/System/Library/Fonts/Supplemental/{font_family}.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+    ]
+    for fp in font_paths:
+        try:
+            font = ImageFont.truetype(fp, font_size)
+            break
+        except:
+            continue
+    if font is None:
+        font = ImageFont.load_default()
+    
+    # Split text into lines
+    lines = text.split('\n')
+    line_height = font_size + 4
+    
+    # Calculate height if not provided
+    if height is None:
+        height = len(lines) * line_height + padding * 2
+    
+    # Draw background box
+    draw.rectangle([x, y, x + width, y + height], fill=bg, outline=stroke, width=stroke_width)
+    
+    # Calculate vertical starting position
+    total_text_height = len(lines) * line_height
+    if valign == "center":
+        text_y = y + (height - total_text_height) // 2
+    elif valign == "bottom":
+        text_y = y + height - total_text_height - padding
+    else:  # top
+        text_y = y + padding
+    
+    # Draw each line centered horizontally
+    for line in lines:
+        bbox = draw.textbbox((0, 0), line, font=font)
+        line_width = bbox[2] - bbox[0]
+        text_x = x + (width - line_width) // 2
+        draw.text((text_x, text_y), line, fill=fill, font=font)
+        text_y += line_height
+
+
 def draw_pixels(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
     """Draw pixel art from 2D color array"""
     x, y = elem.get("x", 0), elem.get("y", 0)
@@ -4982,6 +5057,8 @@ def draw_element(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         draw_line(img, draw, elem)
     elif elem_type == "text":
         draw_text(img, draw, elem)
+    elif elem_type == "text_box":
+        draw_text_box(img, draw, elem)
     elif elem_type == "text_3d":
         draw_text_3d(img, draw, elem)
     elif elem_type == "text_comic":

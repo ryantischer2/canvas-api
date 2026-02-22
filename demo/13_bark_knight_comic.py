@@ -52,7 +52,7 @@ PANEL_PROMPTS = {
         "prompt": "comic book art, German Shepherd superhero dog leaping through night sky over city skyline, red cape flowing dramatically, dynamic action pose, moonlit cityscape, masterpiece, best quality",
         "width": 512,
         "height": 512,
-        "caption": "High above the city...",
+        "caption": "HIGH\nABOVE\nTHE\nCITY...",
         "speech": "There! The hideout!",
     },
     "panel3": {
@@ -244,8 +244,8 @@ def create_speech_bubble(x: int, y: int, text: str, tail_dir: str = "bottom-left
     """Create a speech bubble with text"""
     lines = text.split('\n')
     max_line = max(len(line) for line in lines)
-    bubble_w = max(120, min(200, max_line * 9 + 30))
-    bubble_h = max(50, len(lines) * 22 + 20)
+    bubble_w = max(200, min(400, max_line * 14 + 60))
+    bubble_h = max(75, len(lines) * 32 + 35)
     
     elements = []
     
@@ -299,20 +299,22 @@ def create_speech_bubble(x: int, y: int, text: str, tail_dir: str = "bottom-left
         "fill": WHITE
     })
     
-    # Text
-    text_y = y + 18
+    # Text - comic style font, larger size
+    text_y = y + 26
     for line in lines:
         elements.append({
             "type": "text",
-            "text": line,
-            "x": x + bubble_w // 2,
+            "text": line.upper(),  # Comics use uppercase
+            "x": x + 12,
             "y": text_y,
-            "font_size": 14,
-            "font_family": "Arial",
+            "font_size": 18,
+            "font_family": "Comic Sans MS",
+            "font_weight": "bold",
             "fill": BLACK,
-            "align": "center"
+            "align": "center",
+            "max_width": bubble_w - 24
         })
-        text_y += 20
+        text_y += 28
     
     return elements
 
@@ -342,41 +344,43 @@ def create_caption_box(x: int, y: int, width: int, text: str, style: str = "narr
             "fill": WHITE
         })
     else:
+        # "top" style - compact centered box using text_box element
+        lines = text.split('\n')
+        box_w = 75
+        box_h = len(lines) * 15 + 8
+        box_x = x + 3  # Minimal margin from panel edge
+        box_y = y + 3
+        
         elements.append({
-            "type": "rect",
-            "x": x,
-            "y": y,
-            "width": width,
-            "height": 30,
-            "fill": "#f5f5dc",
-            "stroke": BLACK,
-            "stroke_width": 1
-        })
-        elements.append({
-            "type": "text",
+            "type": "text_box",
+            "x": box_x,
+            "y": box_y,
+            "width": box_w,
+            "height": box_h,
             "text": text,
-            "x": x + 10,
-            "y": y + 20,
             "font_size": 12,
-            "font_family": "Georgia",
-            "font_style": "italic",
-            "fill": BLACK
+            "font_family": "Comic Sans MS",
+            "fill": BLACK,
+            "bg": "#f5f5dc",
+            "stroke": BLACK,
+            "stroke_width": 1,
+            "valign": "center"
         })
     
     return elements
 
 
 def create_sfx(x: int, y: int, text: str) -> list:
-    """Create comic sound effect text"""
+    """Create comic sound effect text with starburst"""
     import math
     elements = []
     
-    # Starburst background
-    cx, cy = x + 40, y + 25
+    # Larger starburst background
+    cx, cy = x + 55, y + 40
     points = []
     for i in range(16):
         angle = (i * 22.5) * math.pi / 180
-        r = 50 if i % 2 == 0 else 30
+        r = 70 if i % 2 == 0 else 40
         px = cx + r * math.cos(angle)
         py = cy + r * math.sin(angle)
         points.append([int(px), int(py)])
@@ -386,19 +390,21 @@ def create_sfx(x: int, y: int, text: str) -> list:
         "points": points,
         "fill": "#ffcc00",
         "stroke": RED,
-        "stroke_width": 3
+        "stroke_width": 4
     })
     
+    # Bold SFX text
     elements.append({
         "type": "text",
         "text": text,
         "x": cx,
-        "y": cy + 8,
-        "font_size": 22,
+        "y": cy + 12,
+        "font_size": 32,
         "font_family": "Impact",
         "font_weight": "bold",
         "fill": RED,
-        "align": "center"
+        "align": "center",
+        "outline": {"color": "#000000", "width": 2}
     })
     
     return elements
@@ -414,7 +420,7 @@ def compose_comic(panel_paths: dict) -> None:
     # Margins and spacing
     margin = 15
     panel_gap = 8
-    header_h = 55
+    header_h = 70  # More space for title
     footer_h = 45
     
     # =========== BACKGROUND ===========
@@ -426,29 +432,30 @@ def compose_comic(panel_paths: dict) -> None:
     })
     
     # =========== HEADER ===========
+    # Title with comic styling - centered in header area
     elements.append({
         "type": "text",
         "text": "BARK KNIGHT",
-        "x": margin + 10,
-        "y": 40,
-        "font_size": 36,
+        "x": CANVAS_WIDTH // 2,
+        "y": 15,
+        "font_size": 40,
         "font_family": "Impact",
         "font_weight": "bold",
         "fill": GOLD,
-        "stroke": "#8b6914",
-        "stroke_width": 1
+        "align": "center",
+        "outline": {"color": "#000000", "width": 3}
     })
     
+    # Issue number - top right (give more margin)
     elements.append({
         "type": "text",
         "text": "ISSUE #1",
-        "x": CANVAS_WIDTH - margin - 10,
-        "y": 38,
+        "x": CANVAS_WIDTH - margin - 70,
+        "y": 25,
         "font_size": 18,
         "font_family": "Arial",
         "font_weight": "bold",
-        "fill": WHITE,
-        "align": "right"
+        "fill": WHITE
     })
     
     # =========== PANEL LAYOUT ===========
@@ -486,7 +493,8 @@ def compose_comic(panel_paths: dict) -> None:
         "x": p1_x, "y": p1_y, "width": p1_w, "height": p1_h,
         "fill": "none", "stroke": BLACK, "stroke_width": 3
     })
-    bubble1 = create_speech_bubble(p1_x + 20, p1_y + p1_h - 80, PANEL_PROMPTS["panel1"]["speech"], "bottom-left")
+    # Speech bubble for panel 1
+    bubble1 = create_speech_bubble(p1_x + 30, p1_y + p1_h - 90, PANEL_PROMPTS["panel1"]["speech"], "bottom-left")
     elements.extend(bubble1)
     
     p2_x, p2_y = margin + panel_width_half + panel_gap, row1_y
@@ -507,9 +515,9 @@ def compose_comic(panel_paths: dict) -> None:
         "x": p2_x, "y": p2_y, "width": p2_w, "height": p2_h,
         "fill": "none", "stroke": BLACK, "stroke_width": 3
     })
-    cap2 = create_caption_box(p2_x + 5, p2_y + 5, p2_w - 10, PANEL_PROMPTS["panel2"]["caption"], "top")
+    cap2 = create_caption_box(p2_x + 2, p2_y + 2, p2_w - 10, PANEL_PROMPTS["panel2"]["caption"], "top")
     elements.extend(cap2)
-    bubble2 = create_speech_bubble(p2_x + p2_w - 160, p2_y + p2_h - 70, PANEL_PROMPTS["panel2"]["speech"], "bottom-right")
+    bubble2 = create_speech_bubble(p2_x + p2_w - 280, p2_y + p2_h - 90, PANEL_PROMPTS["panel2"]["speech"], "bottom-right")
     elements.extend(bubble2)
     
     # =========== ROW 2: Wide action panel ===========
@@ -533,7 +541,7 @@ def compose_comic(panel_paths: dict) -> None:
     })
     sfx3 = create_sfx(p3_x + 15, p3_y + 15, PANEL_PROMPTS["panel3"]["sfx"])
     elements.extend(sfx3)
-    bubble3 = create_speech_bubble(p3_x + p3_w - 220, p3_y + 80, PANEL_PROMPTS["panel3"]["speech"], "bottom-left")
+    bubble3 = create_speech_bubble(p3_x + p3_w - 300, p3_y + 60, PANEL_PROMPTS["panel3"]["speech"], "bottom-left")
     elements.extend(bubble3)
     
     # =========== ROW 3: Two panels ===========

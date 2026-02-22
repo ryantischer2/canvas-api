@@ -1,79 +1,80 @@
 # Canvas API Demos
 
-Production-ready templates and examples.
-
-## Quick Start
+Run demos from the project root with the virtual environment activated:
 
 ```bash
-cd demo
-./run_all.sh              # Run all demos
-python 09_comic_page.py   # Run specific demo
+cd ~/Projects/canvas-api
+source .venv/bin/activate
+python demo/01_shapes.py
 ```
 
-## Demos
+Output goes to `demo/output/`.
 
-| # | Name | Description |
-|---|------|-------------|
-| 01 | [Shapes](01_shapes.py) | All supported shape types |
-| 02 | [Gradients](02_gradients.py) | Gradients & background patterns |
-| 03 | [Text Effects](03_text_effects.py) | Shadows, glow, outlines |
-| 04 | [AI Pipeline](04_ai_pipeline.py) | Natural language → image (requires Ollama) |
-| 05 | [Animation](05_animation.py) | Animated GIFs |
-| 06 | [Filters](06_filters.py) | All 13 image filters |
-| 07 | [YouTube Thumbnails](07_youtube_thumbnail.py) | 4 style variants (1280×720) |
-| 08 | [Social Posts](08_social_posts.py) | Instagram, Twitter, LinkedIn templates |
-| 09 | [Comic Page](09_comic_page.py) | Professional 6-panel comic |
-| 10 | [Covers & Infographics](10_covers_infographic.py) | Podcast, album art, stats |
-| 11 | [Dog Hero Comic](11_comic_dog_hero.py) | **Full comic story** - 8 panels with hero dog |
-| 12 | [Movie Generator](12_movie_generator.py) | **10-second video** - 120 frames, dawn to dusk |
+---
 
-## Output Gallery
+## Basic Elements
 
-### Comic Page
-![Comic](../docs/images/demo_comic.png)
+| Demo | Description |
+|------|-------------|
+| **01_shapes.py** | Basic shapes: rect, circle, ellipse, line, polygon, star |
+| **02_gradients.py** | Linear, radial, and conic gradients |
+| **03_text_effects.py** | Text styling: shadows, outlines, 3D extrusion |
 
-### Quote Card
-![Quote](../docs/images/demo_quote.png)
+## Advanced Features
 
-### Shape Gallery
-![Shapes](../docs/images/demo_shapes.png)
+| Demo | Description |
+|------|-------------|
+| **04_ai_pipeline.py** | AI image generation integration (Stablehorde) |
+| **05_animation.py** | Keyframe animations, GIF export |
+| **06_filters.py** | Image filters: blur, grayscale, sepia, etc. |
 
-## Using Templates
+## Production Templates
 
-Each template is a reusable function:
+| Demo | Description |
+|------|-------------|
+| **07_youtube_thumbnail.py** | YouTube thumbnail templates |
+| **08_social_posts.py** | Social media post templates |
+| **09_comic_page.py** | Comic page layout basics |
+| **10_covers_infographic.py** | Book covers and infographics |
 
-```python
-from demo.08_social_posts import instagram_quote
+## Comic Creation
 
-drawing = instagram_quote(
-    quote="Your quote here",
-    author="Author Name",
-    style="dark"  # minimal, dark, or warm
-)
-```
+| Demo | Description |
+|------|-------------|
+| **11_comic_dog_hero.py** | Simple comic with dog silhouettes |
+| **12_movie_generator.py** | Animated movie (120 frames @ 12fps) |
+| **13_bark_knight_comic.py** | ⭐ **Full comic workflow**: AI art + Canvas API composition |
 
-### Available Templates
+## Element Showcases
 
-**07_youtube_thumbnail.py:**
-- `create_thumbnail(title, subtitle, style)` — styles: tech, gaming, business, creative
+| Demo | Description |
+|------|-------------|
+| **14_text_effects_showcase.py** | All text effect options |
+| **15_awesome_reference.py** | `comic_awesome` element demo |
+| **16_comic_elements_test.py** | Speech bubbles, speed lines, bursts |
+| **17_svg_import_test.py** | SVG vector import |
+| **18_templates_test.py** | Template system |
+| **19_patterns_test.py** | Pattern fills |
+| **20_more_templates_test.py** | Additional templates |
+| **21_animation_test.py** | Animation keyframes |
 
-**08_social_posts.py:**
-- `instagram_quote(quote, author, style)` — 1080×1080
-- `instagram_announcement(headline, subtext, cta)` — 1080×1080
-- `twitter_header(brand_name, tagline)` — 1500×500
-- `linkedin_post(stat_number, stat_label, context)` — 1200×628
+---
 
-**10_covers_infographic.py:**
-- `podcast_cover(title, subtitle, episode_num)` — 1400×1400
-- `album_cover(artist, album_title, style)` — 1500×1500
-- `infographic_stats(title, stats)` — 800×1200
+## Highlight: Bark Knight Comic (Demo 13)
 
-## AI Demo
+Full hybrid AI + Canvas API workflow:
 
-Requires [Ollama](https://ollama.ai):
+1. **AI Panel Generation** - Stablehorde generates character art
+2. **Canvas Composition** - Adds speech bubbles, captions, SFX, layout
+3. **Production Ready** - 800x1200 comic page output
+
+Key patterns demonstrated:
+- `text_box` element for centered captions
+- `create_speech_bubble()` with proper text sizing
+- `create_sfx()` with starburst effects
+- Panel layout with borders and gutters
 
 ```bash
-ollama pull mistral:7b-instruct-v0.3-q4_0
-export OLLAMA_URL=http://your-server:11434  # if remote
-python 04_ai_pipeline.py
+python demo/13_bark_knight_comic.py
+# Output: demo/output/13_bark_knight_comic.png
 ```

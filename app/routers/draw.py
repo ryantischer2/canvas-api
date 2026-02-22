@@ -20,6 +20,12 @@ from .text_effects import (
 
 # SVG import
 from .svg_import import draw_svg
+
+# Templates
+from .templates import draw_template
+
+# Patterns
+from .patterns import draw_pattern
 from enum import Enum
 
 router = APIRouter(prefix="/api/draw", tags=["draw"])
@@ -4984,6 +4990,10 @@ def draw_element(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         draw_comic_awesome(img, draw, elem)
     elif elem_type == "svg":
         draw_svg(img, draw, elem)
+    elif elem_type == "template":
+        draw_template(img, draw, elem)
+    elif elem_type == "pattern":
+        draw_pattern(img, draw, elem)
     elif elem_type == "text_path":
         draw_text_path(img, draw, elem)
     elif elem_type == "pixels":

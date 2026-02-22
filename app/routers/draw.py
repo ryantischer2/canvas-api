@@ -787,15 +787,29 @@ def draw_arc(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
 
 
 def draw_ellipse(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
-    """Draw an ellipse"""
-    x, y = elem.get("x", 0), elem.get("y", 0)
-    width = elem.get("width", 100)
-    height = elem.get("height", 50)
+    """Draw an ellipse - supports both (x, y, width, height) and (cx, cy, rx, ry) formats"""
     fill = parse_color(elem.get("fill")) if isinstance(elem.get("fill"), str) else None
     stroke = parse_color(elem.get("stroke"))
     stroke_width = elem.get("stroke_width", 1)
     
-    draw.ellipse([x, y, x + width, y + height], fill=fill, outline=stroke, width=int(stroke_width))
+    # Support cx, cy, rx, ry format (center + radii)
+    if "cx" in elem or "cy" in elem:
+        cx = elem.get("cx", 0)
+        cy = elem.get("cy", 0)
+        rx = elem.get("rx", 50)
+        ry = elem.get("ry", rx)  # Default to rx if ry not specified
+        x1, y1 = cx - rx, cy - ry
+        x2, y2 = cx + rx, cy + ry
+    else:
+        # Legacy x, y, width, height format
+        x = elem.get("x", 0)
+        y = elem.get("y", 0)
+        width = elem.get("width", 100)
+        height = elem.get("height", 50)
+        x1, y1 = x, y
+        x2, y2 = x + width, y + height
+    
+    draw.ellipse([x1, y1, x2, y2], fill=fill, outline=stroke, width=int(stroke_width))
 
 
 # --- Comic Book Primitives ---

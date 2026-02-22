@@ -220,7 +220,23 @@ def parse_path_d(d: str) -> List[Tuple[float, float]]:
     return points
 
 
-def get_element_style(elem: ET.Element) -> Dict[str, Any]:
+def parse_gradient(elem: ET.Element, defs: Dict[str, ET.Element]) -> Optional[List[Tuple]]:
+    """Parse gradient reference and return color stops"""
+    fill = elem.get('fill', '')
+    if fill.startswith('url(#'):
+        grad_id = fill[5:-1]
+        if grad_id in defs:
+            grad_elem = defs[grad_id]
+            stops = []
+            for stop in grad_elem.findall('.//{http://www.w3.org/2000/svg}stop'):
+                offset = float(stop.get('offset', '0').rstrip('%')) / 100
+                color = stop.get('stop-color', '#000000')
+                stops.append((offset, parse_color(color)))
+            return stops
+    return None
+
+
+def get_element_style(elem: ET.Element, defs: Dict[str, ET.Element] = None) -> Dict[str, Any]:
     """Extract style properties from SVG element"""
     style = {}
     
@@ -229,6 +245,8 @@ def get_element_style(elem: ET.Element) -> Dict[str, Any]:
     style['stroke'] = elem.get('stroke')
     style['stroke-width'] = elem.get('stroke-width', '1')
     style['opacity'] = elem.get('opacity', '1')
+    style['fill-opacity'] = elem.get('fill-opacity', '1')
+    style['stroke-opacity'] = elem.get('stroke-opacity', '1')
     
     # Parse style attribute
     style_attr = elem.get('style', '')
@@ -237,22 +255,40 @@ def get_element_style(elem: ET.Element) -> Dict[str, Any]:
             key, value = item.split(':', 1)
             style[key.strip()] = value.strip()
     
+    # Check for gradient
+    if defs and style.get('fill', '').startswith('url(#'):
+        style['gradient'] = parse_gradient(elem, defs)
+    
     return style
+
+
+def collect_defs(root: ET.Element) -> Dict[str, ET.Element]:
+    """Collect all elements in <defs> for reference"""
+    defs = {}
+    for defs_elem in root.findall('.//{http://www.w3.org/2000/svg}defs'):
+        for child in defs_elem:
+            elem_id = child.get('id')
+            if elem_id:
+                defs[elem_id] = child
+    return defs
 
 
 def draw_svg_element(img: Image.Image, draw: ImageDraw.Draw, elem: ET.Element,
                      parent_transforms: List = None, scale: float = 1.0,
-                     offset_x: float = 0, offset_y: float = 0):
+                     offset_x: float = 0, offset_y: float = 0,
+                     defs: Dict[str, ET.Element] = None):
     """Draw a single SVG element"""
     if parent_transforms is None:
         parent_transforms = []
+    if defs is None:
+        defs = {}
     
     # Get this element's transform
     transform_str = elem.get('transform', '')
     transforms = parent_transforms + parse_transform(transform_str)
     
     tag = elem.tag.split('}')[-1]  # Remove namespace
-    style = get_element_style(elem)
+    style = get_element_style(elem, defs)
     
     fill_color = parse_color(style.get('fill'))
     stroke_color = parse_color(style.get('stroke'))
@@ -347,15 +383,38 @@ def draw_svg_element(img: Image.Image, draw: ImageDraw.Draw, elem: ET.Element,
                 for i in range(len(points) - 1):
                     draw.line([points[i], points[i+1]], fill=stroke_color[:3], width=int(stroke_width))
     
+    elif tag == 'text':
+        # Text element
+        x = float(elem.get('x', 0))
+        y = float(elem.get('y', 0))
+        text_content = elem.text or ''
+        
+        # Also get text from tspan children
+        for tspan in elem:
+            if tspan.tag.endswith('tspan'):
+                text_content += tspan.text or ''
+        
+        pos = transform_point(x, y)
+        font_size = int(float(style.get('font-size', '16').rstrip('px')) * scale)
+        
+        try:
+            from PIL import ImageFont
+            font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", font_size)
+        except:
+            font = None
+        
+        if fill_color:
+            draw.text(pos, text_content, fill=fill_color[:3], font=font)
+    
     elif tag == 'g':
         # Group - recurse into children
         for child in elem:
-            draw_svg_element(img, draw, child, transforms, scale, offset_x, offset_y)
+            draw_svg_element(img, draw, child, transforms, scale, offset_x, offset_y, defs)
     
     # Process children for other container elements
     if tag in ('svg', 'defs', 'symbol'):
         for child in elem:
-            draw_svg_element(img, draw, child, transforms, scale, offset_x, offset_y)
+            draw_svg_element(img, draw, child, transforms, scale, offset_x, offset_y, defs)
 
 
 def render_svg(svg_path: str, width: int = None, height: int = None,
@@ -411,9 +470,12 @@ def render_svg(svg_path: str, width: int = None, height: int = None,
     
     draw = ImageDraw.Draw(img)
     
+    # Collect defs for gradients, patterns, etc.
+    defs = collect_defs(root)
+    
     # Draw all elements
     for child in root:
-        draw_svg_element(img, draw, child, [], scale, offset_x, offset_y)
+        draw_svg_element(img, draw, child, [], scale, offset_x, offset_y, defs)
     
     return img
 

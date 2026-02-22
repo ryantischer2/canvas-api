@@ -485,6 +485,381 @@ def template_infographic_stat(img: Image.Image, draw: ImageDraw.Draw, elem: dict
     draw.text((width // 2 - lw // 2, height - 60), label, fill=(100, 100, 100), font=font)
 
 
+def template_business_card(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """
+    Generate a business card
+    
+    Parameters:
+    - name: Person's name
+    - title: Job title
+    - company: Company name
+    - email, phone, website: Contact info
+    - style: "modern", "classic", "minimal", "creative"
+    - logo_path: Path to logo image
+    - accent_color: Primary accent color
+    """
+    width, height = img.size
+    
+    name = elem.get("name", "John Doe")
+    title = elem.get("title", "Software Engineer")
+    company = elem.get("company", "Tech Company")
+    email = elem.get("email", "john@example.com")
+    phone = elem.get("phone", "+1 (555) 123-4567")
+    website = elem.get("website", "www.example.com")
+    style = elem.get("style", "modern")
+    accent = parse_color(elem.get("accent_color", "#3498db"))
+    
+    styles = {
+        "modern": {"bg": "#ffffff", "text": "#2c3e50", "accent_pos": "left"},
+        "classic": {"bg": "#f5f5dc", "text": "#333333", "accent_pos": "bottom"},
+        "minimal": {"bg": "#ffffff", "text": "#000000", "accent_pos": "none"},
+        "creative": {"bg": "#2c3e50", "text": "#ffffff", "accent_pos": "diagonal"},
+    }
+    
+    s = styles.get(style, styles["modern"])
+    bg = parse_color(s["bg"])
+    text_color = parse_color(s["text"])
+    
+    # Background
+    draw.rectangle([0, 0, width, height], fill=bg[:3])
+    
+    # Accent element
+    if s["accent_pos"] == "left":
+        draw.rectangle([0, 0, 8, height], fill=accent[:3])
+    elif s["accent_pos"] == "bottom":
+        draw.rectangle([0, height - 5, width, height], fill=accent[:3])
+    elif s["accent_pos"] == "diagonal":
+        points = [(0, 0), (width * 0.4, 0), (0, height * 0.6)]
+        draw.polygon(points, fill=accent[:3])
+    
+    # Name
+    name_font = get_font("Arial", 28, bold=True)
+    name_x = 30 if s["accent_pos"] == "left" else 20
+    draw.text((name_x, 30), name, fill=text_color[:3], font=name_font)
+    
+    # Title
+    title_font = get_font("Arial", 14)
+    draw.text((name_x, 65), title, fill=accent[:3], font=title_font)
+    
+    # Company
+    company_font = get_font("Arial", 12)
+    draw.text((name_x, 85), company, fill=text_color[:3], font=company_font)
+    
+    # Contact info
+    contact_font = get_font("Arial", 10)
+    contact_y = height - 60
+    for info in [email, phone, website]:
+        if info:
+            draw.text((name_x, contact_y), info, fill=text_color[:3], font=contact_font)
+            contact_y += 15
+
+
+def template_album_cover(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """
+    Generate an album/podcast cover
+    
+    Parameters:
+    - title: Album/podcast title
+    - artist: Artist name
+    - style: "synthwave", "minimal", "grunge", "neon", "vintage"
+    - artwork_path: Background artwork
+    """
+    width, height = img.size
+    
+    title = elem.get("title", "ALBUM TITLE")
+    artist = elem.get("artist", "Artist Name")
+    style = elem.get("style", "synthwave")
+    
+    styles = {
+        "synthwave": {
+            "colors": ["#0f0c29", "#302b63", "#24243e"],
+            "accent": "#ff006e",
+            "text": "#00fff5"
+        },
+        "minimal": {
+            "colors": ["#ffffff", "#f0f0f0"],
+            "accent": "#000000",
+            "text": "#000000"
+        },
+        "grunge": {
+            "colors": ["#1a1a1a", "#2d2d2d", "#1a1a1a"],
+            "accent": "#8b0000",
+            "text": "#d4d4d4"
+        },
+        "neon": {
+            "colors": ["#000000", "#1a0a2e", "#000000"],
+            "accent": "#ff00ff",
+            "text": "#00ff00"
+        },
+        "vintage": {
+            "colors": ["#d4a574", "#c4956a", "#b4855a"],
+            "accent": "#8b4513",
+            "text": "#2c1810"
+        }
+    }
+    
+    s = styles.get(style, styles["synthwave"])
+    colors = [parse_color(c) for c in s["colors"]]
+    accent = parse_color(s["accent"])
+    text_color = parse_color(s["text"])
+    
+    # Gradient background
+    for y in range(height):
+        t = y / height
+        idx = min(int(t * (len(colors) - 1)), len(colors) - 2)
+        frac = (t * (len(colors) - 1)) - idx
+        c1, c2 = colors[idx], colors[idx + 1]
+        color = tuple(int(c1[i] + (c2[i] - c1[i]) * frac) for i in range(3))
+        draw.line([(0, y), (width, y)], fill=color)
+    
+    # Style-specific elements
+    if style == "synthwave":
+        # Grid lines
+        for y in range(height // 2, height, 20):
+            alpha = int(100 * (y - height // 2) / (height // 2))
+            draw.line([(0, y), (width, y)], fill=(255, 0, 110, alpha), width=1)
+        # Sun
+        draw.ellipse([width//2 - 80, height//3 - 80, width//2 + 80, height//3 + 80],
+                    fill=(255, 100, 0))
+    elif style == "neon":
+        # Glow effect (simplified)
+        for i in range(3):
+            draw.rectangle([20 + i*2, 20 + i*2, width - 20 - i*2, height - 20 - i*2],
+                          outline=accent[:3], width=2)
+    
+    # Title
+    draw_text_3d(img, draw, {
+        'text': title.upper(),
+        'x': width // 2,
+        'y': height // 2,
+        'font_size': min(width // 8, 60),
+        'fill': text_color,
+        'extrude_color': accent,
+        'depth': 4,
+        'outlines': [{'color': accent[:3], 'width': 2}],
+        'align': 'center'
+    })
+    
+    # Artist
+    artist_font = get_font("Arial", 18)
+    bbox = draw.textbbox((0, 0), artist, font=artist_font)
+    aw = bbox[2] - bbox[0]
+    draw.text((width // 2 - aw // 2, height - 50), artist, fill=text_color[:3], font=artist_font)
+
+
+def template_event_flyer(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """
+    Generate an event flyer
+    
+    Parameters:
+    - event_name: Name of the event
+    - date: Event date
+    - time: Event time
+    - venue: Location
+    - description: Short description
+    - style: "party", "corporate", "concert", "sports"
+    """
+    width, height = img.size
+    
+    event_name = elem.get("event_name", "EVENT NAME")
+    date = elem.get("date", "December 31, 2026")
+    time = elem.get("time", "9:00 PM")
+    venue = elem.get("venue", "Main Street Arena")
+    description = elem.get("description", "")
+    style = elem.get("style", "party")
+    
+    styles = {
+        "party": {"bg": ["#ff006e", "#8338ec"], "text": "#ffffff", "accent": "#ffbe0b"},
+        "corporate": {"bg": ["#1a365d", "#2c5282"], "text": "#ffffff", "accent": "#ecc94b"},
+        "concert": {"bg": ["#000000", "#1a1a2e"], "text": "#ffffff", "accent": "#e63946"},
+        "sports": {"bg": ["#065f46", "#047857"], "text": "#ffffff", "accent": "#fbbf24"},
+    }
+    
+    s = styles.get(style, styles["party"])
+    colors = [parse_color(c) for c in s["bg"]]
+    text_color = parse_color(s["text"])
+    accent = parse_color(s["accent"])
+    
+    # Gradient background
+    for y in range(height):
+        t = y / height
+        color = tuple(int(colors[0][i] + (colors[1][i] - colors[0][i]) * t) for i in range(3))
+        draw.line([(0, y), (width, y)], fill=color)
+    
+    # Decorative elements
+    if style == "party":
+        # Confetti-like dots
+        for _ in range(50):
+            x, y = random.randint(0, width), random.randint(0, height // 3)
+            r = random.randint(3, 8)
+            c = random.choice([(255, 255, 255), accent[:3], (255, 200, 0)])
+            draw.ellipse([x-r, y-r, x+r, y+r], fill=c)
+    
+    # Event name
+    draw_text_3d(img, draw, {
+        'text': event_name.upper(),
+        'x': width // 2,
+        'y': height // 4,
+        'font_size': min(width // 6, 70),
+        'fill': text_color,
+        'extrude_color': accent,
+        'depth': 6,
+        'outlines': [{'color': '#000000', 'width': 2}],
+        'align': 'center'
+    })
+    
+    # Date/Time box
+    box_y = height // 2
+    draw.rectangle([width // 4, box_y, width * 3 // 4, box_y + 80],
+                  fill=accent[:3], outline=(0, 0, 0), width=2)
+    
+    date_font = get_font("Arial", 24, bold=True)
+    time_font = get_font("Arial", 18)
+    
+    bbox = draw.textbbox((0, 0), date, font=date_font)
+    dw = bbox[2] - bbox[0]
+    draw.text((width // 2 - dw // 2, box_y + 15), date, fill=(0, 0, 0), font=date_font)
+    
+    bbox = draw.textbbox((0, 0), time, font=time_font)
+    tw = bbox[2] - bbox[0]
+    draw.text((width // 2 - tw // 2, box_y + 48), time, fill=(0, 0, 0), font=time_font)
+    
+    # Venue
+    venue_font = get_font("Arial", 20)
+    bbox = draw.textbbox((0, 0), venue, font=venue_font)
+    vw = bbox[2] - bbox[0]
+    draw.text((width // 2 - vw // 2, height - 80), venue, fill=text_color[:3], font=venue_font)
+
+
+def template_meme(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """
+    Generate a meme template
+    
+    Parameters:
+    - top_text: Top caption
+    - bottom_text: Bottom caption
+    - image_path: Background meme image
+    - style: "impact", "modern"
+    """
+    width, height = img.size
+    
+    top_text = elem.get("top_text", "TOP TEXT")
+    bottom_text = elem.get("bottom_text", "BOTTOM TEXT")
+    style = elem.get("style", "impact")
+    image_path = elem.get("image_path")
+    
+    # Background (gray if no image)
+    if image_path:
+        try:
+            bg = Image.open(image_path).resize((width, height), Image.LANCZOS)
+            img.paste(bg, (0, 0))
+        except:
+            draw.rectangle([0, 0, width, height], fill=(128, 128, 128))
+    else:
+        draw.rectangle([0, 0, width, height], fill=(128, 128, 128))
+    
+    # Text style
+    if style == "impact":
+        font_size = width // 10
+        font = get_font("Impact", font_size)
+        
+        def draw_meme_text(text, y):
+            text = text.upper()
+            bbox = draw.textbbox((0, 0), text, font=font)
+            tw = bbox[2] - bbox[0]
+            x = width // 2 - tw // 2
+            
+            # Black outline
+            for ox in range(-3, 4):
+                for oy in range(-3, 4):
+                    draw.text((x + ox, y + oy), text, fill=(0, 0, 0), font=font)
+            # White fill
+            draw.text((x, y), text, fill=(255, 255, 255), font=font)
+        
+        if top_text:
+            draw_meme_text(top_text, 20)
+        if bottom_text:
+            bbox = draw.textbbox((0, 0), bottom_text.upper(), font=font)
+            th = bbox[3] - bbox[1]
+            draw_meme_text(bottom_text, height - th - 30)
+    else:
+        # Modern style
+        font = get_font("Arial", width // 12, bold=True)
+        
+        if top_text:
+            bbox = draw.textbbox((0, 0), top_text, font=font)
+            tw = bbox[2] - bbox[0]
+            draw.text((width // 2 - tw // 2, 30), top_text, fill=(255, 255, 255), font=font)
+        
+        if bottom_text:
+            bbox = draw.textbbox((0, 0), bottom_text, font=font)
+            tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+            draw.text((width // 2 - tw // 2, height - th - 30), bottom_text, 
+                     fill=(255, 255, 255), font=font)
+
+
+def template_logo_text(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """
+    Generate text-based logo
+    
+    Parameters:
+    - text: Logo text
+    - style: "tech", "elegant", "bold", "playful"
+    - colors: Color scheme
+    """
+    width, height = img.size
+    
+    text = elem.get("text", "LOGO")
+    style = elem.get("style", "tech")
+    
+    styles = {
+        "tech": {"font": "Arial", "colors": ["#00d4ff", "#0099cc"], "bg": "#0a0a0a"},
+        "elegant": {"font": "Georgia", "colors": ["#c9a227", "#8b7355"], "bg": "#1a1a1a"},
+        "bold": {"font": "Impact", "colors": ["#ff4444", "#cc0000"], "bg": "#ffffff"},
+        "playful": {"font": "Arial", "colors": ["#ff6b6b", "#feca57", "#48dbfb"], "bg": "#2d3436"},
+    }
+    
+    s = styles.get(style, styles["tech"])
+    bg = parse_color(s["bg"])
+    colors = [parse_color(c) for c in s["colors"]]
+    
+    # Background
+    draw.rectangle([0, 0, width, height], fill=bg[:3])
+    
+    font_size = min(width // len(text) * 2, height // 2)
+    
+    if style == "playful":
+        # Each letter different color
+        font = get_font(s["font"], font_size, bold=True)
+        total_width = sum(draw.textbbox((0, 0), c, font=font)[2] for c in text)
+        x = (width - total_width) // 2
+        
+        for i, char in enumerate(text):
+            color = colors[i % len(colors)]
+            bbox = draw.textbbox((0, 0), char, font=font)
+            char_w = bbox[2] - bbox[0]
+            y = height // 2 - font_size // 2
+            
+            # Outline
+            for ox in range(-2, 3):
+                for oy in range(-2, 3):
+                    draw.text((x + ox, y + oy), char, fill=(0, 0, 0), font=font)
+            draw.text((x, y), char, fill=color[:3], font=font)
+            x += char_w
+    else:
+        # Gradient text effect
+        draw_text_3d(img, draw, {
+            'text': text,
+            'x': width // 2,
+            'y': height // 2,
+            'font_size': font_size,
+            'fill': colors[0],
+            'extrude_color': colors[-1],
+            'depth': 5,
+            'align': 'center'
+        })
+
+
 # Register all templates
 TEMPLATES = {
     'movie_poster': template_movie_poster,
@@ -492,6 +867,11 @@ TEMPLATES = {
     'comic_page': template_comic_page,
     'social_quote': template_social_quote,
     'infographic_stat': template_infographic_stat,
+    'business_card': template_business_card,
+    'album_cover': template_album_cover,
+    'event_flyer': template_event_flyer,
+    'meme': template_meme,
+    'logo_text': template_logo_text,
 }
 
 

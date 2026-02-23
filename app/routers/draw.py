@@ -190,35 +190,172 @@ def parse_color(color: Union[str, None]) -> Optional[tuple]:
 
 
 def draw_rect(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
-    """Draw a rectangle"""
+    """Draw a rectangle with optional hand-drawn sketch effect.
+    
+    Props:
+        sketch: if True, draws with wobbly hand-drawn lines
+        wobble: randomness amount (0-1, default 0.3)
+    """
+    import random
+    
     x, y = elem.get("x", 0), elem.get("y", 0)
     w, h = elem.get("width", 100), elem.get("height", 100)
     fill = parse_color(elem.get("fill")) if isinstance(elem.get("fill"), str) else None
     stroke = parse_color(elem.get("stroke"))
     stroke_width = elem.get("stroke_width", 1)
+    sketch = elem.get("sketch", False)
     
-    draw.rectangle([x, y, x + w, y + h], fill=fill, outline=stroke, width=int(stroke_width))
+    if not sketch:
+        draw.rectangle([x, y, x + w, y + h], fill=fill, outline=stroke, width=int(stroke_width))
+        return
+    
+    # Hand-drawn sketch mode
+    wobble = elem.get("wobble", 0.3)
+    
+    # Fill first if specified
+    if fill:
+        draw.rectangle([x, y, x + w, y + h], fill=fill)
+    
+    if stroke:
+        # Draw four wobbly edges
+        corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+        
+        for i in range(4):
+            x1, y1 = corners[i]
+            x2, y2 = corners[(i + 1) % 4]
+            
+            # Create wobbly line for this edge
+            edge_len = math.sqrt((x2-x1)**2 + (y2-y1)**2)
+            segments = max(3, int(edge_len / 10))
+            
+            points = []
+            for j in range(segments + 1):
+                t = j / segments
+                px = x1 + t * (x2 - x1)
+                py = y1 + t * (y2 - y1)
+                
+                if 0 < j < segments:
+                    # Perpendicular wobble
+                    dx, dy = x2 - x1, y2 - y1
+                    ln = math.sqrt(dx*dx + dy*dy) or 1
+                    perp_x, perp_y = -dy / ln, dx / ln
+                    offset = random.gauss(0, wobble * stroke_width * 1.2)
+                    px += perp_x * offset
+                    py += perp_y * offset
+                
+                points.append((int(px), int(py)))
+            
+            for j in range(len(points) - 1):
+                draw.line([points[j], points[j+1]], fill=stroke, width=int(stroke_width))
 
 
 def draw_circle(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
-    """Draw a circle/ellipse"""
+    """Draw a circle with optional hand-drawn sketch effect.
+    
+    Props:
+        sketch: if True, draws with wobbly hand-drawn outline
+        wobble: randomness amount (0-1, default 0.3)
+    """
+    import random
+    
     cx, cy = elem.get("cx", 0), elem.get("cy", 0)
     r = elem.get("r", 50)
     fill = parse_color(elem.get("fill")) if isinstance(elem.get("fill"), str) else None
     stroke = parse_color(elem.get("stroke"))
     stroke_width = elem.get("stroke_width", 1)
+    sketch = elem.get("sketch", False)
     
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill, outline=stroke, width=int(stroke_width))
+    if not sketch:
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill, outline=stroke, width=int(stroke_width))
+        return
+    
+    # Hand-drawn sketch mode
+    wobble = elem.get("wobble", 0.3)
+    
+    # Fill first if specified
+    if fill:
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill)
+    
+    if stroke:
+        # Draw wobbly circle using points around circumference
+        num_points = max(16, int(r * 0.8))
+        points = []
+        
+        for i in range(num_points + 1):
+            angle = 2 * math.pi * i / num_points
+            # Base point on circle
+            px = cx + r * math.cos(angle)
+            py = cy + r * math.sin(angle)
+            
+            # Add radial wobble
+            if i < num_points:  # Don't wobble the closing point
+                wobble_r = random.gauss(0, wobble * stroke_width * 1.5)
+                px += wobble_r * math.cos(angle)
+                py += wobble_r * math.sin(angle)
+            
+            points.append((int(px), int(py)))
+        
+        # Close the loop by matching first point
+        points[-1] = points[0]
+        
+        # Draw connected segments
+        for i in range(len(points) - 1):
+            draw.line([points[i], points[i+1]], fill=stroke, width=int(stroke_width))
 
 
 def draw_line(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
-    """Draw a line"""
+    """Draw a line with optional hand-drawn sketch effect.
+    
+    Props:
+        x1, y1, x2, y2: line endpoints
+        stroke: line color
+        stroke_width: line thickness
+        sketch: if True, adds hand-drawn wobble effect
+        wobble: amount of randomness (0-1, default 0.3)
+        segments: number of segments for sketch mode (default: auto)
+    """
+    import random
+    
     x1, y1 = elem.get("x1", 0), elem.get("y1", 0)
     x2, y2 = elem.get("x2", 100), elem.get("y2", 100)
     stroke = parse_color(elem.get("stroke", "#000000"))
     stroke_width = elem.get("stroke_width", 1)
+    sketch = elem.get("sketch", False)
     
-    draw.line([x1, y1, x2, y2], fill=stroke, width=int(stroke_width))
+    if not sketch:
+        draw.line([x1, y1, x2, y2], fill=stroke, width=int(stroke_width))
+        return
+    
+    # Hand-drawn sketch mode
+    wobble = elem.get("wobble", 0.3)
+    length = math.sqrt((x2-x1)**2 + (y2-y1)**2)
+    segments = elem.get("segments", max(3, int(length / 8)))
+    
+    # Generate wobbly points along the line
+    points = []
+    for i in range(segments + 1):
+        t = i / segments
+        # Base point on line
+        px = x1 + t * (x2 - x1)
+        py = y1 + t * (y2 - y1)
+        
+        # Add perpendicular wobble (less at endpoints)
+        if 0 < i < segments:
+            # Perpendicular direction
+            dx, dy = x2 - x1, y2 - y1
+            length_norm = math.sqrt(dx*dx + dy*dy) or 1
+            perp_x, perp_y = -dy / length_norm, dx / length_norm
+            
+            # Random offset, scaled by wobble and stroke width
+            offset = random.gauss(0, wobble * stroke_width * 1.5)
+            px += perp_x * offset
+            py += perp_y * offset
+        
+        points.append((int(px), int(py)))
+    
+    # Draw connected line segments
+    for i in range(len(points) - 1):
+        draw.line([points[i], points[i+1]], fill=stroke, width=int(stroke_width))
 
 
 def draw_text(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
@@ -881,29 +1018,76 @@ def draw_arc(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
 
 
 def draw_ellipse(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
-    """Draw an ellipse - supports both (x, y, width, height) and (cx, cy, rx, ry) formats"""
+    """Draw an ellipse with optional hand-drawn sketch effect.
+    
+    Supports both (x, y, width, height) and (cx, cy, rx, ry) formats.
+    
+    Props:
+        sketch: if True, draws with wobbly hand-drawn outline
+        wobble: randomness amount (0-1, default 0.3)
+    """
+    import random
+    
     fill = parse_color(elem.get("fill")) if isinstance(elem.get("fill"), str) else None
     stroke = parse_color(elem.get("stroke"))
     stroke_width = elem.get("stroke_width", 1)
+    sketch = elem.get("sketch", False)
     
     # Support cx, cy, rx, ry format (center + radii)
     if "cx" in elem or "cy" in elem:
         cx = elem.get("cx", 0)
         cy = elem.get("cy", 0)
         rx = elem.get("rx", 50)
-        ry = elem.get("ry", rx)  # Default to rx if ry not specified
-        x1, y1 = cx - rx, cy - ry
-        x2, y2 = cx + rx, cy + ry
+        ry = elem.get("ry", rx)
     else:
         # Legacy x, y, width, height format
         x = elem.get("x", 0)
         y = elem.get("y", 0)
         width = elem.get("width", 100)
         height = elem.get("height", 50)
-        x1, y1 = x, y
-        x2, y2 = x + width, y + height
+        cx = x + width / 2
+        cy = y + height / 2
+        rx = width / 2
+        ry = height / 2
     
-    draw.ellipse([x1, y1, x2, y2], fill=fill, outline=stroke, width=int(stroke_width))
+    x1, y1 = cx - rx, cy - ry
+    x2, y2 = cx + rx, cy + ry
+    
+    if not sketch:
+        draw.ellipse([x1, y1, x2, y2], fill=fill, outline=stroke, width=int(stroke_width))
+        return
+    
+    # Hand-drawn sketch mode
+    wobble = elem.get("wobble", 0.3)
+    
+    # Fill first
+    if fill:
+        draw.ellipse([x1, y1, x2, y2], fill=fill)
+    
+    if stroke:
+        # Draw wobbly ellipse
+        num_points = max(20, int((rx + ry) * 0.5))
+        points = []
+        
+        for i in range(num_points + 1):
+            angle = 2 * math.pi * i / num_points
+            # Base point on ellipse
+            px = cx + rx * math.cos(angle)
+            py = cy + ry * math.sin(angle)
+            
+            # Add radial wobble
+            if i < num_points:
+                wobble_amount = random.gauss(0, wobble * stroke_width * 1.5)
+                # Scale wobble by local radius direction
+                px += wobble_amount * math.cos(angle)
+                py += wobble_amount * math.sin(angle)
+            
+            points.append((int(px), int(py)))
+        
+        points[-1] = points[0]  # Close loop
+        
+        for i in range(len(points) - 1):
+            draw.line([points[i], points[i+1]], fill=stroke, width=int(stroke_width))
 
 
 # --- Comic Book Primitives ---

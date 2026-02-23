@@ -843,17 +843,36 @@ def draw_polygon(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
 
 
 def draw_arc(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
-    """Draw an arc or pie slice"""
-    x, y = elem.get("x", 0), elem.get("y", 0)
-    width = elem.get("width", 100)
-    height = elem.get("height", 100)
+    """Draw an arc or pie slice.
+    
+    Supports two formats:
+    1. x, y, width, height (bounding box)
+    2. cx, cy, rx, ry (center + radii) - like ellipse
+    
+    Props:
+        start: start angle in degrees (0 = 3 o'clock, 90 = 12 o'clock)
+        end: end angle in degrees
+        fill: fill color (creates pie slice)
+        stroke: outline color
+    """
     start = elem.get("start", 0)
     end = elem.get("end", 90)
     fill = parse_color(elem.get("fill")) if isinstance(elem.get("fill"), str) else None
     stroke = parse_color(elem.get("stroke"))
     stroke_width = elem.get("stroke_width", 1)
     
-    bbox = [x, y, x + width, y + height]
+    # Support cx, cy, rx, ry format
+    if "cx" in elem or "cy" in elem:
+        cx = elem.get("cx", 0)
+        cy = elem.get("cy", 0)
+        rx = elem.get("rx", 50)
+        ry = elem.get("ry", rx)
+        bbox = [cx - rx, cy - ry, cx + rx, cy + ry]
+    else:
+        x, y = elem.get("x", 0), elem.get("y", 0)
+        width = elem.get("width", 100)
+        height = elem.get("height", 100)
+        bbox = [x, y, x + width, y + height]
     
     if fill:
         draw.pieslice(bbox, start, end, fill=fill, outline=stroke, width=int(stroke_width))

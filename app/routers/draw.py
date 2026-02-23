@@ -313,6 +313,7 @@ def draw_line(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         sketch: if True, adds hand-drawn wobble effect
         wobble: amount of randomness (0-1, default 0.3)
         segments: number of segments for sketch mode (default: auto)
+        strokes: number of times to draw the line (1-3, creates "gone over" effect)
     """
     import random
     
@@ -321,6 +322,7 @@ def draw_line(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
     stroke = parse_color(elem.get("stroke", "#000000"))
     stroke_width = elem.get("stroke_width", 1)
     sketch = elem.get("sketch", False)
+    num_strokes = min(3, max(1, elem.get("strokes", 1)))
     
     if not sketch:
         draw.line([x1, y1, x2, y2], fill=stroke, width=int(stroke_width))
@@ -331,31 +333,37 @@ def draw_line(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
     length = math.sqrt((x2-x1)**2 + (y2-y1)**2)
     segments = elem.get("segments", max(3, int(length / 8)))
     
-    # Generate wobbly points along the line
-    points = []
-    for i in range(segments + 1):
-        t = i / segments
-        # Base point on line
-        px = x1 + t * (x2 - x1)
-        py = y1 + t * (y2 - y1)
+    # Draw the line multiple times with variations for "gone over" effect
+    for stroke_pass in range(num_strokes):
+        # Slight offset for each pass
+        pass_offset_x = random.gauss(0, stroke_width * 0.3) if stroke_pass > 0 else 0
+        pass_offset_y = random.gauss(0, stroke_width * 0.3) if stroke_pass > 0 else 0
         
-        # Add perpendicular wobble (less at endpoints)
-        if 0 < i < segments:
-            # Perpendicular direction
-            dx, dy = x2 - x1, y2 - y1
-            length_norm = math.sqrt(dx*dx + dy*dy) or 1
-            perp_x, perp_y = -dy / length_norm, dx / length_norm
+        # Generate wobbly points along the line
+        points = []
+        for i in range(segments + 1):
+            t = i / segments
+            # Base point on line
+            px = x1 + t * (x2 - x1) + pass_offset_x
+            py = y1 + t * (y2 - y1) + pass_offset_y
             
-            # Random offset, scaled by wobble and stroke width
-            offset = random.gauss(0, wobble * stroke_width * 1.5)
-            px += perp_x * offset
-            py += perp_y * offset
+            # Add perpendicular wobble (less at endpoints)
+            if 0 < i < segments:
+                # Perpendicular direction
+                dx, dy = x2 - x1, y2 - y1
+                length_norm = math.sqrt(dx*dx + dy*dy) or 1
+                perp_x, perp_y = -dy / length_norm, dx / length_norm
+                
+                # Random offset, scaled by wobble and stroke width
+                offset = random.gauss(0, wobble * stroke_width * 1.5)
+                px += perp_x * offset
+                py += perp_y * offset
+            
+            points.append((int(px), int(py)))
         
-        points.append((int(px), int(py)))
-    
-    # Draw connected line segments
-    for i in range(len(points) - 1):
-        draw.line([points[i], points[i+1]], fill=stroke, width=int(stroke_width))
+        # Draw connected line segments
+        for i in range(len(points) - 1):
+            draw.line([points[i], points[i+1]], fill=stroke, width=int(stroke_width))
 
 
 def draw_text(img: Image.Image, draw: ImageDraw.Draw, elem: dict):

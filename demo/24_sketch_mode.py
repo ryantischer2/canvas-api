@@ -10,8 +10,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.routers.draw import render_drawing, DrawRequest, CanvasConfig
 
-WIDTH = 800
-HEIGHT = 600
+WIDTH = 900
+HEIGHT = 700
 
 def main():
     elements = []
@@ -276,7 +276,7 @@ def main():
     elements.append({
         "type": "text",
         "text": "Sketch Polygon",
-        "x": 680,
+        "x": 580,
         "y": 490,
         "font_size": 16,
         "fill": "#666666",
@@ -284,10 +284,87 @@ def main():
     })
     elements.append({
         "type": "polygon",
-        "points": [[680, 520], [740, 540], [720, 590], [640, 590], [620, 540]],
+        "points": [[580, 520], [640, 540], [620, 590], [540, 590], [520, 540]],
         "stroke": "#333333",
         "stroke_width": 2,
         "fill": "#e8e0e8",
+        "sketch": True,
+        "wobble": 0.4
+    })
+    
+    # === MULTI-STROKE (Gone over effect) ===
+    elements.append({
+        "type": "text",
+        "text": "Multi-Stroke",
+        "x": 780,
+        "y": 490,
+        "font_size": 16,
+        "fill": "#666666",
+        "align": "center"
+    })
+    
+    # Single stroke
+    elements.append({
+        "type": "line",
+        "x1": 700, "y1": 530,
+        "x2": 860, "y2": 530,
+        "stroke": "#333333",
+        "stroke_width": 2,
+        "sketch": True,
+        "strokes": 1
+    })
+    elements.append({
+        "type": "text",
+        "text": "1x",
+        "x": 870, "y": 525,
+        "font_size": 12,
+        "fill": "#888888"
+    })
+    
+    # Double stroke
+    elements.append({
+        "type": "line",
+        "x1": 700, "y1": 560,
+        "x2": 860, "y2": 560,
+        "stroke": "#333333",
+        "stroke_width": 2,
+        "sketch": True,
+        "strokes": 2
+    })
+    elements.append({
+        "type": "text",
+        "text": "2x",
+        "x": 870, "y": 555,
+        "font_size": 12,
+        "fill": "#888888"
+    })
+    
+    # Triple stroke
+    elements.append({
+        "type": "line",
+        "x1": 700, "y1": 590,
+        "x2": 860, "y2": 590,
+        "stroke": "#333333",
+        "stroke_width": 2,
+        "sketch": True,
+        "strokes": 3
+    })
+    elements.append({
+        "type": "text",
+        "text": "3x",
+        "x": 870, "y": 585,
+        "font_size": 12,
+        "fill": "#888888"
+    })
+    
+    # Multi-stroke box
+    elements.append({
+        "type": "rect",
+        "x": 700, "y": 620,
+        "width": 160, "height": 60,
+        "stroke": "#333333",
+        "stroke_width": 2,
+        "fill": "#f0e8e8",
         "sketch": True,
         "wobble": 0.4
     })

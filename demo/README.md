@@ -58,6 +58,16 @@ Output goes to `demo/output/`.
 | **20_more_templates_test.py** | Additional templates |
 | **21_animation_test.py** | Animation keyframes |
 
+## Hand-Drawn / Sketch Mode
+
+| Demo | Description |
+|------|-------------|
+| **23_laser_elephant.py** | Artistic recreation with 2600+ elements |
+| **24_sketch_mode.py** | Sketch/wobble mode comparison on shapes |
+| **25_hand_drawn_scene.py** | Full sketchy scene: house, trees, notes |
+| **26_notebook_effects.py** | Graph paper, highlighters, coffee stains |
+| **27_art_supplies.py** | ⭐ **Full art toolkit**: pencil, charcoal, torn paper, arrows, whiteboard, chalkboard |
+
 ---
 
 ## Highlight: Bark Knight Comic (Demo 13)

@@ -833,6 +833,171 @@ def draw_text_box(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         text_y += line_height
 
 
+def draw_sketch_text(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw hand-drawn looking text with slight wobble on each character.
+    
+    Props:
+        x, y: position
+        text: the text to draw
+        font_size: size (default 24)
+        font_family: font name (default "")
+        fill: text color (default black)
+        wobble: amount of position/rotation variation (0-1, default 0.3)
+        baseline_wobble: vertical variation for baseline (default True)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    text = elem.get("text", "")
+    font_size = elem.get("font_size", 24)
+    font_family = elem.get("font_family", "")
+    fill = parse_color(elem.get("fill", "#000000"))
+    wobble = elem.get("wobble", 0.3)
+    baseline_wobble = elem.get("baseline_wobble", True)
+    
+    # Load font
+    font = None
+    font_paths = [
+        f"/System/Library/Fonts/{font_family}.ttf" if font_family else None,
+        f"/System/Library/Fonts/{font_family}.ttc" if font_family else None,
+        f"/System/Library/Fonts/Supplemental/{font_family}.ttf" if font_family else None,
+        "/System/Library/Fonts/Helvetica.ttc",
+    ]
+    
+    for fp in font_paths:
+        if fp:
+            try:
+                font = ImageFont.truetype(fp, font_size)
+                break
+            except:
+                continue
+    
+    if font is None:
+        font = ImageFont.load_default()
+    
+    # Draw each character with variation
+    current_x = x
+    for char in text:
+        if char == ' ':
+            # Space - just advance
+            bbox = draw.textbbox((0, 0), ' ', font=font)
+            current_x += (bbox[2] - bbox[0]) + random.gauss(0, wobble * 2)
+            continue
+        
+        # Random offsets for hand-drawn effect
+        offset_x = random.gauss(0, wobble * font_size * 0.05)
+        offset_y = random.gauss(0, wobble * font_size * 0.08) if baseline_wobble else 0
+        
+        # Slight size variation
+        size_var = 1 + random.gauss(0, wobble * 0.05)
+        
+        # Draw character
+        char_x = current_x + offset_x
+        char_y = y + offset_y
+        
+        # For more variation, could render to temp and rotate slightly
+        # For now, just position wobble
+        draw.text((char_x, char_y), char, fill=fill, font=font)
+        
+        # Advance position
+        bbox = draw.textbbox((0, 0), char, font=font)
+        char_width = bbox[2] - bbox[0]
+        current_x += char_width + random.gauss(0, wobble * 2)
+
+
+def draw_paper_texture(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw a paper-like textured background.
+    
+    Props:
+        x, y: top-left corner (default 0,0)
+        width, height: area (default full canvas)
+        color: base paper color (default #f5f5f0)
+        grain: amount of grain texture 0-1 (default 0.3)
+        style: "clean", "aged", "rough", "graph" (default "clean")
+        grid_size: for graph paper style (default 20)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    width = elem.get("width", img.width - x)
+    height = elem.get("height", img.height - y)
+    base_color = elem.get("color", "#f5f5f0")
+    grain = elem.get("grain", 0.3)
+    style = elem.get("style", "clean")
+    grid_size = elem.get("grid_size", 20)
+    
+    # Parse base color
+    r, g, b = parse_color(base_color)[:3] if parse_color(base_color) else (245, 245, 240)
+    
+    # Fill base color
+    draw.rectangle([x, y, x + width, y + height], fill=(r, g, b))
+    
+    # Add grain texture
+    if grain > 0:
+        num_specs = int(width * height * grain * 0.002)
+        for _ in range(num_specs):
+            px = random.randint(x, x + width - 1)
+            py = random.randint(y, y + height - 1)
+            # Slight color variation
+            var = random.randint(-15, 15)
+            spec_color = (
+                max(0, min(255, r + var)),
+                max(0, min(255, g + var)),
+                max(0, min(255, b + var))
+            )
+            draw.point((px, py), fill=spec_color)
+    
+    # Style-specific additions
+    if style == "aged":
+        # Add some brownish stains
+        for _ in range(3):
+            stain_x = random.randint(x, x + width - 50)
+            stain_y = random.randint(y, y + height - 50)
+            stain_r = random.randint(20, 50)
+            stain_color = (
+                max(0, r - 20),
+                max(0, g - 30),
+                max(0, b - 40)
+            )
+            # Draw faded circle
+            for i in range(stain_r):
+                alpha = 1 - (i / stain_r)
+                c = tuple(int(stain_color[j] * alpha + (r, g, b)[j] * (1 - alpha)) for j in range(3))
+                draw.ellipse([stain_x - i, stain_y - i, stain_x + i, stain_y + i], outline=c)
+    
+    elif style == "rough":
+        # Add fiber lines
+        for _ in range(int(width * height * 0.0001)):
+            lx = random.randint(x, x + width)
+            ly = random.randint(y, y + height)
+            length = random.randint(3, 15)
+            angle = random.random() * math.pi
+            lx2 = lx + length * math.cos(angle)
+            ly2 = ly + length * math.sin(angle)
+            fiber_color = (
+                max(0, r - random.randint(10, 30)),
+                max(0, g - random.randint(10, 30)),
+                max(0, b - random.randint(10, 30))
+            )
+            draw.line([(lx, ly), (lx2, ly2)], fill=fiber_color, width=1)
+    
+    elif style == "graph":
+        # Draw grid lines
+        grid_color = (
+            max(0, r - 40),
+            max(0, g - 40),
+            max(0, b - 30)
+        )
+        # Vertical lines
+        for gx in range(x, x + width, grid_size):
+            draw.line([(gx, y), (gx, y + height)], fill=grid_color, width=1)
+        # Horizontal lines
+        for gy in range(y, y + height, grid_size):
+            draw.line([(x, gy), (x + width, gy)], fill=grid_color, width=1)
+
+
 def draw_crosshatch(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
     """Draw crosshatch/hatching pattern for hand-drawn shading effect.
     
@@ -5461,6 +5626,10 @@ def draw_element(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         draw_pixels(img, draw, elem)
     elif elem_type == "crosshatch" or elem_type == "hatch":
         draw_crosshatch(img, draw, elem)
+    elif elem_type == "paper" or elem_type == "paper_texture":
+        draw_paper_texture(img, draw, elem)
+    elif elem_type == "sketch_text" or elem_type == "hand_text":
+        draw_sketch_text(img, draw, elem)
     elif elem_type == "path":
         draw_path(img, draw, elem)
     elif elem_type == "polygon":

@@ -1356,6 +1356,695 @@ def draw_crosshatch(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
             draw_hatch_lines(angle + 150)
 
 
+def draw_pencil_brush(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw pencil/graphite brush strokes with realistic texture.
+    
+    Props:
+        x1, y1, x2, y2: stroke endpoints
+        width: pencil stroke width (default 3)
+        color: pencil color (default #333333 for graphite)
+        pressure: 0-1, varies opacity/density (default 0.7)
+        texture: grain amount 0-1 (default 0.5)
+        strokes: number of overlapping strokes 1-3 (default 2)
+    """
+    import random
+    
+    x1 = elem.get("x1", 0)
+    y1 = elem.get("y1", 0)
+    x2 = elem.get("x2", 100)
+    y2 = elem.get("y2", 0)
+    width = elem.get("width", 3)
+    color = elem.get("color", "#333333")
+    pressure = elem.get("pressure", 0.7)
+    texture = elem.get("texture", 0.5)
+    strokes = min(3, max(1, elem.get("strokes", 2)))
+    
+    rgb = parse_color(color)
+    if rgb:
+        r, g, b = rgb[:3]
+    else:
+        r, g, b = 51, 51, 51  # Graphite gray
+    
+    # Calculate stroke direction
+    dx, dy = x2 - x1, y2 - y1
+    length = math.sqrt(dx*dx + dy*dy) or 1
+    
+    # Unit perpendicular vector
+    perp_x, perp_y = -dy / length, dx / length
+    
+    for stroke in range(strokes):
+        # Each stroke slightly offset
+        offset = (stroke - strokes/2) * width * 0.3
+        
+        segments = max(5, int(length / 5))
+        
+        for i in range(segments):
+            t = i / segments
+            t_next = (i + 1) / segments
+            
+            # Base positions along line
+            px1 = x1 + t * dx + perp_x * offset
+            py1 = y1 + t * dy + perp_y * offset
+            px2 = x1 + t_next * dx + perp_x * offset
+            py2 = y1 + t_next * dy + perp_y * offset
+            
+            # Add slight wobble
+            if 0 < i < segments - 1:
+                px1 += random.gauss(0, width * 0.2)
+                py1 += random.gauss(0, width * 0.2)
+            
+            # Draw segment with texture
+            seg_width = max(1, int(width * (0.7 + random.random() * 0.3)))
+            
+            # Pencil has gaps and variable pressure
+            if random.random() < 0.9 * pressure:
+                alpha = int(255 * pressure * (0.6 + random.random() * 0.4))
+                stroke_color = (r, g, b, alpha)
+                
+                # Draw main stroke
+                draw.line([(int(px1), int(py1)), (int(px2), int(py2))], 
+                         fill=stroke_color[:3], width=seg_width)
+                
+                # Add graphite grain texture
+                if texture > 0:
+                    for _ in range(int(seg_width * texture * 3)):
+                        grain_x = px1 + random.gauss(0, seg_width)
+                        grain_y = py1 + random.gauss(0, seg_width * 0.5)
+                        grain_alpha = int(alpha * 0.3 * random.random())
+                        if grain_alpha > 10:
+                            draw.point((int(grain_x), int(grain_y)), 
+                                       fill=(r, g, b))
+
+
+def draw_charcoal_brush(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw charcoal brush strokes - chunky, smudgy, high contrast.
+    
+    Props:
+        x1, y1, x2, y2: stroke endpoints
+        width: charcoal stroke width (default 12)
+        color: charcoal color (default #1a1a1a)
+        pressure: 0-1, density of charcoal (default 0.8)
+        smudge: smudge/blur amount 0-1 (default 0.4)
+        chunky: chunkiness of edges 0-1 (default 0.6)
+    """
+    import random
+    
+    x1 = elem.get("x1", 0)
+    y1 = elem.get("y1", 0)
+    x2 = elem.get("x2", 100)
+    y2 = elem.get("y2", 0)
+    width = elem.get("width", 12)
+    color = elem.get("color", "#1a1a1a")
+    pressure = elem.get("pressure", 0.8)
+    smudge = elem.get("smudge", 0.4)
+    chunky = elem.get("chunky", 0.6)
+    
+    rgb = parse_color(color)
+    if rgb:
+        r, g, b = rgb[:3]
+    else:
+        r, g, b = 26, 26, 26  # Near black
+    
+    dx, dy = x2 - x1, y2 - y1
+    length = math.sqrt(dx*dx + dy*dy) or 1
+    perp_x, perp_y = -dy / length, dx / length
+    
+    # Charcoal is built up with many overlapping marks
+    num_passes = int(width * 2 * pressure)
+    
+    for _ in range(num_passes):
+        # Random offset within stroke width
+        offset = random.gauss(0, width / 3)
+        
+        # Random start/end variation for chunky effect
+        start_t = random.random() * chunky * 0.1
+        end_t = 1 - random.random() * chunky * 0.1
+        
+        segments = max(3, int(length / 8))
+        pts = []
+        
+        for i in range(segments + 1):
+            t = start_t + (end_t - start_t) * (i / segments)
+            px = x1 + t * dx + perp_x * offset
+            py = y1 + t * dy + perp_y * offset
+            
+            # Chunky variation
+            if 0 < i < segments:
+                px += random.gauss(0, width * chunky * 0.3)
+                py += random.gauss(0, width * chunky * 0.3)
+            
+            pts.append((int(px), int(py)))
+        
+        # Variable stroke width for chunky look
+        stroke_w = max(1, int(random.gauss(width / 3, width / 6)))
+        
+        # Color variation
+        var = int(random.gauss(0, 15))
+        stroke_color = (
+            max(0, min(255, r + var)),
+            max(0, min(255, g + var)),
+            max(0, min(255, b + var))
+        )
+        
+        for i in range(len(pts) - 1):
+            if random.random() < pressure:
+                draw.line([pts[i], pts[i+1]], fill=stroke_color, width=stroke_w)
+    
+    # Add smudge marks
+    if smudge > 0:
+        for _ in range(int(length * smudge * 0.5)):
+            t = random.random()
+            sx = x1 + t * dx + random.gauss(0, width)
+            sy = y1 + t * dy + random.gauss(0, width)
+            smudge_len = random.randint(5, int(width * 1.5))
+            smudge_angle = random.random() * math.pi * 2
+            ex = sx + smudge_len * math.cos(smudge_angle)
+            ey = sy + smudge_len * math.sin(smudge_angle)
+            
+            smudge_color = (
+                min(255, r + 40),
+                min(255, g + 40),
+                min(255, b + 40)
+            )
+            draw.line([(int(sx), int(sy)), (int(ex), int(ey))], 
+                     fill=smudge_color, width=2)
+
+
+def draw_torn_paper(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw a piece of paper with torn/ragged edges.
+    
+    Props:
+        x, y: top-left corner
+        width, height: paper size
+        color: paper color (default #fffef5)
+        torn_edges: list of edges to tear - "top", "bottom", "left", "right" (default all)
+        tear_depth: how deep tears go 0-1 (default 0.3)
+        roughness: tear roughness (default 0.5)
+        shadow: add drop shadow (default True)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    width = elem.get("width", 200)
+    height = elem.get("height", 150)
+    color = elem.get("color", "#fffef5")
+    torn_edges = elem.get("torn_edges", ["top", "bottom", "left", "right"])
+    tear_depth = elem.get("tear_depth", 0.3)
+    roughness = elem.get("roughness", 0.5)
+    shadow = elem.get("shadow", True)
+    
+    rgb = parse_color(color)
+    if rgb:
+        r, g, b = rgb[:3]
+    else:
+        r, g, b = 255, 254, 245
+    
+    def generate_torn_edge(start, end, is_horizontal, inward_dir):
+        """Generate points for a torn edge"""
+        pts = [start]
+        
+        if is_horizontal:
+            edge_len = abs(end[0] - start[0])
+            segments = max(10, int(edge_len / 8))
+            direction = 1 if end[0] > start[0] else -1
+            
+            for i in range(1, segments):
+                t = i / segments
+                px = start[0] + direction * edge_len * t
+                # Tear variation
+                tear_amount = random.gauss(0, tear_depth * 15 * roughness)
+                tear_amount += math.sin(t * math.pi * random.uniform(2, 5)) * tear_depth * 10
+                py = start[1] + inward_dir * abs(tear_amount)
+                pts.append((px, py))
+        else:
+            edge_len = abs(end[1] - start[1])
+            segments = max(10, int(edge_len / 8))
+            direction = 1 if end[1] > start[1] else -1
+            
+            for i in range(1, segments):
+                t = i / segments
+                py = start[1] + direction * edge_len * t
+                tear_amount = random.gauss(0, tear_depth * 15 * roughness)
+                tear_amount += math.sin(t * math.pi * random.uniform(2, 5)) * tear_depth * 10
+                px = start[0] + inward_dir * abs(tear_amount)
+                pts.append((px, py))
+        
+        pts.append(end)
+        return pts
+    
+    # Build polygon points going clockwise
+    polygon = []
+    
+    # Top edge (left to right)
+    if "top" in torn_edges:
+        polygon.extend(generate_torn_edge((x, y), (x + width, y), True, 1))
+    else:
+        polygon.extend([(x, y), (x + width, y)])
+    
+    # Right edge (top to bottom)
+    if "right" in torn_edges:
+        polygon.extend(generate_torn_edge((x + width, y), (x + width, y + height), False, -1)[1:])
+    else:
+        polygon.append((x + width, y + height))
+    
+    # Bottom edge (right to left)
+    if "bottom" in torn_edges:
+        polygon.extend(generate_torn_edge((x + width, y + height), (x, y + height), True, -1)[1:])
+    else:
+        polygon.append((x, y + height))
+    
+    # Left edge (bottom to top)
+    if "left" in torn_edges:
+        polygon.extend(generate_torn_edge((x, y + height), (x, y), False, 1)[1:])
+    
+    # Draw shadow
+    if shadow:
+        shadow_offset = 4
+        shadow_polygon = [(p[0] + shadow_offset, p[1] + shadow_offset) for p in polygon]
+        draw.polygon(shadow_polygon, fill=(180, 180, 180))
+    
+    # Draw paper
+    draw.polygon(polygon, fill=(r, g, b))
+    
+    # Add subtle edge darkening on torn areas
+    for i in range(len(polygon) - 1):
+        p1, p2 = polygon[i], polygon[i + 1]
+        edge_color = (max(0, r - 20), max(0, g - 20), max(0, b - 15))
+        draw.line([p1, p2], fill=edge_color, width=1)
+
+
+def draw_postit_arrow(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw a hand-drawn curved arrow like on a sticky note.
+    
+    Props:
+        x1, y1: start point
+        x2, y2: end point (arrow head)
+        color: arrow color (default #333333)
+        width: stroke width (default 3)
+        curve: curve amount -1 to 1 (default 0.3, positive = curve right)
+        head_size: arrow head size (default 15)
+        style: "filled", "open", "double" (default "filled")
+        wobble: hand-drawn wobble 0-1 (default 0.4)
+    """
+    import random
+    
+    x1 = elem.get("x1", 0)
+    y1 = elem.get("y1", 0)
+    x2 = elem.get("x2", 100)
+    y2 = elem.get("y2", 100)
+    color = elem.get("color", "#333333")
+    width = elem.get("width", 3)
+    curve = elem.get("curve", 0.3)
+    head_size = elem.get("head_size", 15)
+    style = elem.get("style", "filled")
+    wobble = elem.get("wobble", 0.4)
+    
+    rgb = parse_color(color)
+    if rgb:
+        fill_color = rgb[:3]
+    else:
+        fill_color = (51, 51, 51)
+    
+    # Calculate midpoint and curve control point
+    mid_x = (x1 + x2) / 2
+    mid_y = (y1 + y2) / 2
+    
+    dx, dy = x2 - x1, y2 - y1
+    length = math.sqrt(dx*dx + dy*dy) or 1
+    perp_x, perp_y = -dy / length, dx / length
+    
+    # Control point for curve
+    curve_offset = length * curve * 0.5
+    ctrl_x = mid_x + perp_x * curve_offset
+    ctrl_y = mid_y + perp_y * curve_offset
+    
+    # Generate curved path points with wobble
+    segments = max(10, int(length / 10))
+    pts = []
+    
+    for i in range(segments + 1):
+        t = i / segments
+        
+        # Quadratic bezier
+        px = (1-t)**2 * x1 + 2*(1-t)*t * ctrl_x + t**2 * x2
+        py = (1-t)**2 * y1 + 2*(1-t)*t * ctrl_y + t**2 * y2
+        
+        # Add wobble
+        if 0 < i < segments:
+            px += random.gauss(0, wobble * width)
+            py += random.gauss(0, wobble * width)
+        
+        pts.append((int(px), int(py)))
+    
+    # Draw the curved line
+    for i in range(len(pts) - 1):
+        draw.line([pts[i], pts[i+1]], fill=fill_color, width=width)
+    
+    # Calculate arrow head direction from last segment
+    if len(pts) >= 2:
+        last_dx = pts[-1][0] - pts[-2][0]
+        last_dy = pts[-1][1] - pts[-2][1]
+        last_len = math.sqrt(last_dx**2 + last_dy**2) or 1
+        dir_x, dir_y = last_dx / last_len, last_dy / last_len
+    else:
+        dir_x, dir_y = dx / length, dy / length
+    
+    # Arrow head points
+    perp_x, perp_y = -dir_y, dir_x
+    
+    head_pts = [
+        (x2, y2),  # Tip
+        (x2 - dir_x * head_size + perp_x * head_size * 0.5 + random.gauss(0, wobble * 2),
+         y2 - dir_y * head_size + perp_y * head_size * 0.5 + random.gauss(0, wobble * 2)),
+        (x2 - dir_x * head_size - perp_x * head_size * 0.5 + random.gauss(0, wobble * 2),
+         y2 - dir_y * head_size - perp_y * head_size * 0.5 + random.gauss(0, wobble * 2))
+    ]
+    
+    head_pts = [(int(p[0]), int(p[1])) for p in head_pts]
+    
+    if style == "filled":
+        draw.polygon(head_pts, fill=fill_color)
+    elif style == "open":
+        draw.line([head_pts[1], head_pts[0]], fill=fill_color, width=width)
+        draw.line([head_pts[2], head_pts[0]], fill=fill_color, width=width)
+    elif style == "double":
+        draw.polygon(head_pts, fill=fill_color)
+        # Second arrow head further back
+        back_x = x2 - dir_x * head_size * 1.3
+        back_y = y2 - dir_y * head_size * 1.3
+        head_pts2 = [
+            (int(back_x), int(back_y)),
+            (int(back_x - dir_x * head_size + perp_x * head_size * 0.5),
+             int(back_y - dir_y * head_size + perp_y * head_size * 0.5)),
+            (int(back_x - dir_x * head_size - perp_x * head_size * 0.5),
+             int(back_y - dir_y * head_size - perp_y * head_size * 0.5))
+        ]
+        draw.polygon(head_pts2, fill=fill_color)
+
+
+def draw_whiteboard(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw a whiteboard background with optional content.
+    
+    Props:
+        x, y: top-left corner
+        width, height: whiteboard size
+        frame: draw metal frame (default True)
+        frame_color: frame color (default #c0c0c0)
+        tray: draw marker tray (default True)
+        content: list of text/drawing elements to add
+        markers: list of marker colors available (default red, blue, green, black)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    width = elem.get("width", 400)
+    height = elem.get("height", 300)
+    frame = elem.get("frame", True)
+    frame_color = parse_color(elem.get("frame_color", "#c0c0c0"))
+    tray = elem.get("tray", True)
+    content = elem.get("content", [])
+    
+    # Whiteboard surface - slightly off-white with subtle gloss
+    surface_color = (252, 252, 250)
+    draw.rectangle([x, y, x + width, y + height], fill=surface_color)
+    
+    # Subtle gloss/reflection effect
+    for i in range(3):
+        gloss_y = y + int(height * (0.2 + i * 0.3))
+        gloss_alpha = 15 - i * 4
+        draw.line([(x + 10, gloss_y), (x + width - 10, gloss_y)], 
+                 fill=(255, 255, 255), width=2)
+    
+    # Frame
+    if frame:
+        frame_width = 8
+        # Top
+        draw.rectangle([x - frame_width, y - frame_width, 
+                       x + width + frame_width, y], fill=frame_color)
+        # Bottom
+        draw.rectangle([x - frame_width, y + height, 
+                       x + width + frame_width, y + height + frame_width], fill=frame_color)
+        # Left
+        draw.rectangle([x - frame_width, y, x, y + height], fill=frame_color)
+        # Right
+        draw.rectangle([x + width, y, x + width + frame_width, y + height], fill=frame_color)
+        
+        # Corner accents
+        corner_color = (150, 150, 150)
+        corners = [
+            (x - frame_width, y - frame_width),
+            (x + width, y - frame_width),
+            (x - frame_width, y + height),
+            (x + width, y + height)
+        ]
+        for cx, cy in corners:
+            draw.rectangle([cx, cy, cx + frame_width, cy + frame_width], 
+                          fill=corner_color)
+    
+    # Marker tray
+    if tray:
+        tray_y = y + height + (12 if frame else 4)
+        tray_height = 25
+        tray_color = (200, 200, 200)
+        draw.rectangle([x + 20, tray_y, x + width - 20, tray_y + tray_height], 
+                      fill=tray_color, outline=(150, 150, 150), width=1)
+        
+        # Markers in tray
+        marker_colors = [(220, 50, 50), (50, 50, 220), (50, 180, 50), (30, 30, 30)]
+        marker_x = x + 40
+        for mc in marker_colors:
+            # Marker body
+            draw.rectangle([marker_x, tray_y + 5, marker_x + 12, tray_y + 20], fill=mc)
+            # Marker cap
+            draw.rectangle([marker_x + 1, tray_y + 2, marker_x + 11, tray_y + 7], 
+                          fill=(min(255, mc[0] + 40), min(255, mc[1] + 40), min(255, mc[2] + 40)))
+            marker_x += 25
+        
+        # Eraser
+        draw.rectangle([x + width - 70, tray_y + 3, x + width - 35, tray_y + 22], 
+                      fill=(240, 220, 180), outline=(200, 180, 140), width=1)
+    
+    # Draw content if provided
+    for item in content:
+        item_type = item.get("type", "text")
+        if item_type == "text":
+            tx = x + item.get("x", 20)
+            ty = y + item.get("y", 20)
+            text = item.get("text", "")
+            text_color = parse_color(item.get("color", "#333333"))
+            font = get_font("helvetica", item.get("size", 18))
+            draw.text((tx, ty), text, fill=text_color, font=font)
+
+
+def draw_chalkboard(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw a chalkboard/blackboard with chalk-style content.
+    
+    Props:
+        x, y: top-left corner
+        width, height: chalkboard size
+        color: board color "green" or "black" (default "green")
+        frame: draw wooden frame (default True)
+        content: list of chalk text/drawings
+        dust: add chalk dust effect (default True)
+        eraser_marks: add subtle eraser smudges (default True)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    width = elem.get("width", 500)
+    height = elem.get("height", 350)
+    board_color = elem.get("color", "green")
+    frame = elem.get("frame", True)
+    content = elem.get("content", [])
+    dust = elem.get("dust", True)
+    eraser_marks = elem.get("eraser_marks", True)
+    
+    # Board surface color
+    if board_color == "black":
+        surface = (25, 25, 30)
+    else:  # green
+        surface = (30, 60, 45)
+    
+    draw.rectangle([x, y, x + width, y + height], fill=surface)
+    
+    # Subtle texture variation
+    for _ in range(int(width * height * 0.001)):
+        px = random.randint(x, x + width - 1)
+        py = random.randint(y, y + height - 1)
+        var = random.randint(-8, 8)
+        tex_color = (
+            max(0, min(255, surface[0] + var)),
+            max(0, min(255, surface[1] + var)),
+            max(0, min(255, surface[2] + var))
+        )
+        draw.point((px, py), fill=tex_color)
+    
+    # Eraser marks (lighter streaky areas)
+    if eraser_marks:
+        for _ in range(random.randint(2, 5)):
+            ex = random.randint(x + 20, x + width - 100)
+            ey = random.randint(y + 20, y + height - 50)
+            ew = random.randint(60, 120)
+            eh = random.randint(20, 40)
+            
+            for _ in range(int(ew * eh * 0.1)):
+                px = ex + random.gauss(ew/2, ew/3)
+                py = ey + random.gauss(eh/2, eh/3)
+                if x < px < x + width and y < py < y + height:
+                    # Lighter smudge
+                    smudge = (
+                        min(255, surface[0] + random.randint(5, 20)),
+                        min(255, surface[1] + random.randint(5, 20)),
+                        min(255, surface[2] + random.randint(5, 20))
+                    )
+                    draw.point((int(px), int(py)), fill=smudge)
+    
+    # Chalk dust at bottom
+    if dust:
+        dust_y = y + height - 15
+        for _ in range(int(width * 0.5)):
+            px = random.randint(x + 10, x + width - 10)
+            py = dust_y + random.randint(0, 12)
+            if random.random() < 0.7:
+                dust_color = (220, 220, 210)  # White chalk
+            else:
+                # Colored chalk dust
+                dust_color = random.choice([
+                    (255, 200, 200),  # Pink
+                    (200, 200, 255),  # Blue
+                    (255, 255, 180),  # Yellow
+                ])
+            size = random.randint(1, 2)
+            draw.ellipse([px - size, py - size, px + size, py + size], fill=dust_color)
+    
+    # Wooden frame
+    if frame:
+        frame_width = 12
+        wood_color = (101, 67, 33)  # Brown wood
+        wood_light = (139, 90, 43)
+        wood_dark = (66, 40, 14)
+        
+        # Top frame
+        draw.rectangle([x - frame_width, y - frame_width, 
+                       x + width + frame_width, y], fill=wood_color)
+        draw.line([(x - frame_width, y - frame_width + 2), 
+                  (x + width + frame_width, y - frame_width + 2)], 
+                 fill=wood_light, width=2)
+        
+        # Bottom frame with chalk tray
+        tray_depth = 20
+        draw.rectangle([x - frame_width, y + height, 
+                       x + width + frame_width, y + height + frame_width + tray_depth], 
+                      fill=wood_color)
+        # Tray lip
+        draw.rectangle([x - frame_width + 3, y + height + 2, 
+                       x + width + frame_width - 3, y + height + 6], fill=wood_light)
+        
+        # Side frames
+        draw.rectangle([x - frame_width, y, x, y + height], fill=wood_color)
+        draw.rectangle([x + width, y, x + width + frame_width, y + height], fill=wood_color)
+        
+        # Wood grain lines
+        for fy in range(y - frame_width, y + height + frame_width + tray_depth, 8):
+            grain_color = wood_dark if random.random() < 0.3 else wood_light
+            draw.line([(x - frame_width + 2, fy), (x - 2, fy)], fill=grain_color, width=1)
+            draw.line([(x + width + 2, fy), (x + width + frame_width - 2, fy)], 
+                     fill=grain_color, width=1)
+    
+    # Draw chalk content
+    for item in content:
+        draw_chalk_text(img, draw, {
+            "x": x + item.get("x", 20),
+            "y": y + item.get("y", 20),
+            "text": item.get("text", ""),
+            "color": item.get("color", "white"),
+            "size": item.get("size", 24),
+            "roughness": item.get("roughness", 0.5)
+        })
+
+
+def draw_chalk_text(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw chalk-style text with dusty, imperfect edges.
+    
+    Props:
+        x, y: position
+        text: text to draw
+        color: chalk color - "white", "yellow", "pink", "blue" or hex (default white)
+        size: font size (default 24)
+        roughness: edge roughness 0-1 (default 0.5)
+        pressure: chalk pressure/opacity 0-1 (default 0.8)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    text = elem.get("text", "")
+    color = elem.get("color", "white")
+    size = elem.get("size", 24)
+    roughness = elem.get("roughness", 0.5)
+    pressure = elem.get("pressure", 0.8)
+    
+    # Named chalk colors
+    chalk_colors = {
+        "white": (240, 240, 235),
+        "yellow": (255, 255, 180),
+        "pink": (255, 180, 200),
+        "blue": (180, 200, 255),
+        "green": (180, 255, 200),
+        "orange": (255, 200, 150)
+    }
+    
+    if color in chalk_colors:
+        r, g, b = chalk_colors[color]
+    else:
+        rgb = parse_color(color)
+        if rgb:
+            r, g, b = rgb[:3]
+        else:
+            r, g, b = 240, 240, 235
+    
+    # Get font
+    font = get_font("helvetica", size, bold=True)
+    
+    # Draw multiple passes for chalk effect
+    passes = 3
+    for p in range(passes):
+        # Each pass slightly offset
+        offset_x = random.gauss(0, roughness * 1.5)
+        offset_y = random.gauss(0, roughness * 1.5)
+        
+        # Color variation per pass
+        var = random.randint(-10, 10)
+        pass_color = (
+            max(0, min(255, r + var)),
+            max(0, min(255, g + var)),
+            max(0, min(255, b + var))
+        )
+        
+        draw.text((x + offset_x, y + offset_y), text, fill=pass_color, font=font)
+    
+    # Add chalk dust particles around text
+    bbox = draw.textbbox((x, y), text, font=font)
+    text_width = bbox[2] - bbox[0]
+    text_height = bbox[3] - bbox[1]
+    
+    num_dust = int(text_width * text_height * roughness * 0.005 * pressure)
+    for _ in range(num_dust):
+        dx = x + random.gauss(text_width / 2, text_width / 2)
+        dy = y + random.gauss(text_height / 2, text_height)
+        
+        if bbox[0] - 20 < dx < bbox[2] + 20 and bbox[1] - 10 < dy < bbox[3] + 10:
+            dust_color = (
+                min(255, r + random.randint(-20, 20)),
+                min(255, g + random.randint(-20, 20)),
+                min(255, b + random.randint(-20, 20))
+            )
+            draw.point((int(dx), int(dy)), fill=dust_color)
+
+
 def draw_pixels(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
     """Draw pixel art from 2D color array"""
     x, y = elem.get("x", 0), elem.get("y", 0)
@@ -5882,6 +6571,20 @@ def draw_element(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         draw_eraser_smudge(img, draw, elem)
     elif elem_type == "coffee_stain" or elem_type == "coffee":
         draw_coffee_stain(img, draw, elem)
+    elif elem_type == "pencil_brush" or elem_type == "pencil":
+        draw_pencil_brush(img, draw, elem)
+    elif elem_type == "charcoal_brush" or elem_type == "charcoal":
+        draw_charcoal_brush(img, draw, elem)
+    elif elem_type == "torn_paper" or elem_type == "torn":
+        draw_torn_paper(img, draw, elem)
+    elif elem_type == "postit_arrow" or elem_type == "sticky_arrow":
+        draw_postit_arrow(img, draw, elem)
+    elif elem_type == "whiteboard":
+        draw_whiteboard(img, draw, elem)
+    elif elem_type == "chalkboard" or elem_type == "blackboard":
+        draw_chalkboard(img, draw, elem)
+    elif elem_type == "chalk_text" or elem_type == "chalk":
+        draw_chalk_text(img, draw, elem)
     elif elem_type == "path":
         draw_path(img, draw, elem)
     elif elem_type == "polygon":

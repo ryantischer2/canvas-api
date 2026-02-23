@@ -833,6 +833,252 @@ def draw_text_box(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         text_y += line_height
 
 
+def draw_highlighter(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw a highlighter stroke effect - semi-transparent with rough edges.
+    
+    Props:
+        x1, y1, x2, y2: line endpoints
+        width: highlighter width (default 20)
+        color: highlighter color (default yellow)
+        opacity: transparency 0-1 (default 0.4)
+        wobble: edge roughness (default 0.3)
+    """
+    import random
+    
+    x1 = elem.get("x1", 0)
+    y1 = elem.get("y1", 0)
+    x2 = elem.get("x2", 100)
+    y2 = elem.get("y2", 0)
+    width = elem.get("width", 20)
+    color = elem.get("color", "#ffff00")
+    opacity = elem.get("opacity", 0.4)
+    wobble = elem.get("wobble", 0.3)
+    
+    # Parse color
+    rgb = parse_color(color)
+    if rgb:
+        r, g, b = rgb[:3]
+    else:
+        r, g, b = 255, 255, 0
+    
+    # Create semi-transparent overlay
+    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    overlay_draw = ImageDraw.Draw(overlay)
+    
+    # Calculate direction and perpendicular
+    dx, dy = x2 - x1, y2 - y1
+    length = math.sqrt(dx*dx + dy*dy) or 1
+    
+    # Unit perpendicular vector
+    perp_x, perp_y = -dy / length, dx / length
+    
+    # Draw multiple passes for highlighter effect
+    alpha = int(255 * opacity * 0.3)  # Reduced alpha per pass
+    
+    for pass_num in range(5):
+        # Offset each pass slightly
+        offset = (pass_num - 2) * (width / 8)
+        
+        points = []
+        segments = max(5, int(length / 10))
+        
+        for i in range(segments + 1):
+            t = i / segments
+            px = x1 + t * dx + perp_x * offset
+            py = y1 + t * dy + perp_y * offset
+            
+            # Add wobble to edges
+            if 0 < i < segments:
+                px += random.gauss(0, wobble * width * 0.1)
+                py += random.gauss(0, wobble * width * 0.1)
+            
+            points.append((int(px), int(py)))
+        
+        # Draw thick line for this pass
+        for i in range(len(points) - 1):
+            overlay_draw.line(
+                [points[i], points[i+1]], 
+                fill=(r, g, b, alpha), 
+                width=int(width / 3)
+            )
+    
+    # Composite onto image
+    img.paste(Image.alpha_composite(img.convert("RGBA"), overlay))
+
+
+def draw_eraser_smudge(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw an eraser smudge mark - lightened area with texture.
+    
+    Props:
+        x, y: center position
+        width, height: smudge size
+        intensity: how much to lighten 0-1 (default 0.5)
+        texture: amount of texture variation (default 0.4)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    width = elem.get("width", 60)
+    height = elem.get("height", 30)
+    intensity = elem.get("intensity", 0.5)
+    texture = elem.get("texture", 0.4)
+    
+    # Sample the paper color (approximate as light gray)
+    paper_r, paper_g, paper_b = 248, 246, 240
+    
+    # Draw smudged area with texture
+    for _ in range(int(width * height * 0.3)):
+        # Random position within elliptical area
+        angle = random.random() * 2 * math.pi
+        r_x = random.random() * width / 2
+        r_y = random.random() * height / 2
+        
+        px = int(x + r_x * math.cos(angle))
+        py = int(y + r_y * math.sin(angle))
+        
+        # Lighten effect with variation
+        light = intensity * (0.7 + random.random() * 0.3)
+        
+        # Smudge color (lighter than paper with gray tint)
+        smudge_color = (
+            min(255, int(paper_r + (255 - paper_r) * light * 0.5)),
+            min(255, int(paper_g + (255 - paper_g) * light * 0.5)),
+            min(255, int(paper_b + (255 - paper_b) * light * 0.5))
+        )
+        
+        # Draw small marks
+        size = random.randint(1, 3)
+        draw.ellipse([px - size, py - size, px + size, py + size], fill=smudge_color)
+    
+    # Add some darker streaks for eraser residue
+    for _ in range(int(width * 0.1)):
+        sx = x + random.gauss(0, width / 4)
+        sy = y + random.gauss(0, height / 4)
+        streak_len = random.randint(5, 15)
+        angle = random.random() * math.pi  # Mostly horizontal
+        ex = sx + streak_len * math.cos(angle)
+        ey = sy + streak_len * math.sin(angle) * 0.3
+        
+        residue_color = (
+            paper_r - random.randint(10, 30),
+            paper_g - random.randint(10, 30),
+            paper_b - random.randint(10, 30)
+        )
+        draw.line([(sx, sy), (ex, ey)], fill=residue_color, width=1)
+
+
+def draw_coffee_stain(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw a coffee ring stain effect.
+    
+    Props:
+        cx, cy: center position
+        radius: stain radius (default 40)
+        intensity: darkness 0-1 (default 0.3)
+        ring_only: if True, just the ring; False includes interior (default True)
+        drip: add a drip trail (default False)
+        drip_angle: angle of drip in degrees (default 180, pointing down)
+    """
+    import random
+    
+    cx = elem.get("cx", 100)
+    cy = elem.get("cy", 100)
+    radius = elem.get("radius", 40)
+    intensity = elem.get("intensity", 0.3)
+    ring_only = elem.get("ring_only", True)
+    drip = elem.get("drip", False)
+    drip_angle = elem.get("drip_angle", 180)
+    
+    # Coffee brown color with variation
+    base_r, base_g, base_b = 139, 90, 43
+    
+    # Draw the ring
+    ring_width = int(radius * 0.15)
+    
+    for r in range(int(radius - ring_width), int(radius + ring_width)):
+        # Intensity falls off from the ring center
+        dist_from_ring = abs(r - radius)
+        ring_intensity = intensity * (1 - dist_from_ring / ring_width)
+        
+        num_points = int(2 * math.pi * r * 0.5)
+        for _ in range(num_points):
+            angle = random.random() * 2 * math.pi
+            
+            # Wobble the radius for organic look
+            wobbled_r = r + random.gauss(0, 2)
+            
+            px = int(cx + wobbled_r * math.cos(angle))
+            py = int(cy + wobbled_r * math.sin(angle))
+            
+            # Vary the color
+            var = random.randint(-20, 20)
+            alpha = ring_intensity * (0.5 + random.random() * 0.5)
+            
+            stain_color = (
+                max(0, min(255, int(base_r + var))),
+                max(0, min(255, int(base_g + var - 10))),
+                max(0, min(255, int(base_b + var - 20)))
+            )
+            
+            draw.point((px, py), fill=stain_color)
+    
+    # Interior stain if not ring_only
+    if not ring_only:
+        for _ in range(int(radius * radius * 0.1)):
+            angle = random.random() * 2 * math.pi
+            r = random.random() * (radius - ring_width)
+            
+            px = int(cx + r * math.cos(angle))
+            py = int(cy + r * math.sin(angle))
+            
+            interior_intensity = intensity * 0.3 * random.random()
+            var = random.randint(-15, 15)
+            
+            stain_color = (
+                max(0, min(255, int(base_r + var + 30))),
+                max(0, min(255, int(base_g + var + 20))),
+                max(0, min(255, int(base_b + var + 10)))
+            )
+            
+            draw.point((px, py), fill=stain_color)
+    
+    # Drip trail
+    if drip:
+        drip_rad = math.radians(drip_angle)
+        drip_length = radius * random.uniform(1.5, 3)
+        
+        # Starting point on the ring
+        start_x = cx + radius * math.cos(drip_rad)
+        start_y = cy + radius * math.sin(drip_rad)
+        
+        # Drip path
+        for i in range(int(drip_length)):
+            t = i / drip_length
+            
+            # Drip narrows as it goes
+            drip_width = ring_width * (1 - t * 0.7)
+            
+            # Position along drip
+            dx = start_x + i * math.cos(drip_rad) + random.gauss(0, 2)
+            dy = start_y + i * math.sin(drip_rad)
+            
+            # Fade out
+            drip_intensity = intensity * (1 - t * 0.5) * random.random()
+            
+            for _ in range(int(drip_width * 2)):
+                px = int(dx + random.gauss(0, drip_width / 2))
+                py = int(dy + random.gauss(0, drip_width / 4))
+                
+                var = random.randint(-20, 10)
+                stain_color = (
+                    max(0, min(255, int(base_r + var))),
+                    max(0, min(255, int(base_g + var - 10))),
+                    max(0, min(255, int(base_b + var - 15)))
+                )
+                
+                draw.point((px, py), fill=stain_color)
+
+
 def draw_sketch_text(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
     """Draw hand-drawn looking text with slight wobble on each character.
     
@@ -5630,6 +5876,12 @@ def draw_element(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         draw_paper_texture(img, draw, elem)
     elif elem_type == "sketch_text" or elem_type == "hand_text":
         draw_sketch_text(img, draw, elem)
+    elif elem_type == "highlighter":
+        draw_highlighter(img, draw, elem)
+    elif elem_type == "eraser" or elem_type == "eraser_smudge":
+        draw_eraser_smudge(img, draw, elem)
+    elif elem_type == "coffee_stain" or elem_type == "coffee":
+        draw_coffee_stain(img, draw, elem)
     elif elem_type == "path":
         draw_path(img, draw, elem)
     elif elem_type == "polygon":

@@ -825,6 +825,118 @@ def draw_text_box(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         text_y += line_height
 
 
+def draw_crosshatch(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
+    """Draw crosshatch/hatching pattern for hand-drawn shading effect.
+    
+    Props:
+        x, y: top-left corner
+        width, height: area to fill
+        spacing: distance between hatch lines (default 8)
+        angle: angle of first hatch direction in degrees (default 45)
+        cross: if True, adds perpendicular lines (default True)
+        stroke: line color (default black)
+        stroke_width: line thickness (default 1)
+        sketch: if True, adds wobble to lines (default True)
+        wobble: amount of randomness (default 0.2)
+        density: 1-3, adds more line sets at different angles (default 1)
+    """
+    import random
+    
+    x = elem.get("x", 0)
+    y = elem.get("y", 0)
+    width = elem.get("width", 100)
+    height = elem.get("height", 100)
+    spacing = elem.get("spacing", 8)
+    angle = elem.get("angle", 45)
+    cross = elem.get("cross", True)
+    stroke = parse_color(elem.get("stroke", "#000000"))
+    stroke_width = elem.get("stroke_width", 1)
+    sketch = elem.get("sketch", True)
+    wobble = elem.get("wobble", 0.2)
+    density = elem.get("density", 1)
+    
+    def draw_hatch_lines(angle_deg):
+        angle_rad = math.radians(angle_deg)
+        cos_a, sin_a = math.cos(angle_rad), math.sin(angle_rad)
+        
+        # Calculate how many lines we need
+        diagonal = math.sqrt(width**2 + height**2)
+        num_lines = int(diagonal / spacing) + 2
+        
+        # Center of the region
+        cx, cy = x + width/2, y + height/2
+        
+        for i in range(-num_lines, num_lines + 1):
+            # Offset perpendicular to the hatch direction
+            offset = i * spacing
+            
+            # Line endpoints (extend beyond bounds, will be clipped)
+            # Perpendicular direction for offset
+            perp_x, perp_y = -sin_a, cos_a
+            # Base point offset from center
+            base_x = cx + perp_x * offset
+            base_y = cy + perp_y * offset
+            
+            # Extend line in hatch direction
+            half_len = diagonal
+            x1 = base_x - cos_a * half_len
+            y1 = base_y - sin_a * half_len
+            x2 = base_x + cos_a * half_len
+            y2 = base_y + sin_a * half_len
+            
+            # Clip to bounding box
+            # Simple clip: find intersections with box edges
+            points_in_box = []
+            for t in [0, 0.25, 0.5, 0.75, 1.0]:
+                px = x1 + t * (x2 - x1)
+                py = y1 + t * (y2 - y1)
+                if x <= px <= x + width and y <= py <= y + height:
+                    points_in_box.append((px, py))
+            
+            if len(points_in_box) >= 2:
+                lx1, ly1 = points_in_box[0]
+                lx2, ly2 = points_in_box[-1]
+                
+                if sketch:
+                    # Draw wobbly line
+                    line_len = math.sqrt((lx2-lx1)**2 + (ly2-ly1)**2)
+                    segments = max(2, int(line_len / 15))
+                    pts = []
+                    for j in range(segments + 1):
+                        t = j / segments
+                        px = lx1 + t * (lx2 - lx1)
+                        py = ly1 + t * (ly2 - ly1)
+                        if 0 < j < segments:
+                            # Add wobble
+                            px += random.gauss(0, wobble * stroke_width * 2)
+                            py += random.gauss(0, wobble * stroke_width * 2)
+                        pts.append((int(px), int(py)))
+                    
+                    for j in range(len(pts) - 1):
+                        draw.line([pts[j], pts[j+1]], fill=stroke, width=int(stroke_width))
+                else:
+                    draw.line([(int(lx1), int(ly1)), (int(lx2), int(ly2))], 
+                             fill=stroke, width=int(stroke_width))
+    
+    # Draw primary hatch lines
+    draw_hatch_lines(angle)
+    
+    # Draw cross hatch if enabled
+    if cross:
+        draw_hatch_lines(angle + 90)
+    
+    # Add more density if requested
+    if density >= 2:
+        draw_hatch_lines(angle + 30)
+        if cross:
+            draw_hatch_lines(angle + 120)
+    
+    if density >= 3:
+        draw_hatch_lines(angle + 60)
+        if cross:
+            draw_hatch_lines(angle + 150)
+
+
 def draw_pixels(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
     """Draw pixel art from 2D color array"""
     x, y = elem.get("x", 0), elem.get("y", 0)
@@ -954,29 +1066,76 @@ def draw_path(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
 
 
 def draw_polygon(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
-    """Draw a polygon from a list of points"""
+    """Draw a polygon with optional hand-drawn sketch effect.
+    
+    Props:
+        points: list of [x,y] or {x,y} points
+        sketch: if True, draws with wobbly hand-drawn edges
+        wobble: randomness amount (0-1, default 0.3)
+    """
+    import random
+    
     points = elem.get("points", [])
     fill = parse_color(elem.get("fill")) if isinstance(elem.get("fill"), str) else None
     stroke = parse_color(elem.get("stroke"))
     stroke_width = elem.get("stroke_width", 1)
+    sketch = elem.get("sketch", False)
     
     if len(points) < 3:
         return
     
-    # Convert points to tuples - handle both [[x,y]] and [{x,y}] formats
+    # Convert points to tuples
     point_tuples = []
     for p in points:
         if isinstance(p, dict):
             point_tuples.append((p.get("x", 0), p.get("y", 0)))
         elif isinstance(p, (list, tuple)) and len(p) >= 2:
             point_tuples.append((p[0], p[1]))
-        else:
-            continue
     
     if len(point_tuples) < 3:
         return
     
-    draw.polygon(point_tuples, fill=fill, outline=stroke, width=int(stroke_width))
+    if not sketch:
+        draw.polygon(point_tuples, fill=fill, outline=stroke, width=int(stroke_width))
+        return
+    
+    # Hand-drawn sketch mode
+    wobble = elem.get("wobble", 0.3)
+    
+    # Fill first if specified
+    if fill:
+        draw.polygon(point_tuples, fill=fill)
+    
+    if stroke:
+        # Draw each edge with wobble
+        num_points = len(point_tuples)
+        for i in range(num_points):
+            x1, y1 = point_tuples[i]
+            x2, y2 = point_tuples[(i + 1) % num_points]
+            
+            # Break edge into segments
+            edge_len = math.sqrt((x2-x1)**2 + (y2-y1)**2)
+            segments = max(3, int(edge_len / 10))
+            
+            edge_points = []
+            for j in range(segments + 1):
+                t = j / segments
+                px = x1 + t * (x2 - x1)
+                py = y1 + t * (y2 - y1)
+                
+                if 0 < j < segments:
+                    # Perpendicular wobble
+                    dx, dy = x2 - x1, y2 - y1
+                    ln = math.sqrt(dx*dx + dy*dy) or 1
+                    perp_x, perp_y = -dy / ln, dx / ln
+                    offset = random.gauss(0, wobble * stroke_width * 1.2)
+                    px += perp_x * offset
+                    py += perp_y * offset
+                
+                edge_points.append((int(px), int(py)))
+            
+            for j in range(len(edge_points) - 1):
+                draw.line([edge_points[j], edge_points[j+1]], fill=stroke, width=int(stroke_width))
 
 
 def draw_arc(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
@@ -5292,6 +5451,8 @@ def draw_element(img: Image.Image, draw: ImageDraw.Draw, elem: dict):
         draw_text_path(img, draw, elem)
     elif elem_type == "pixels":
         draw_pixels(img, draw, elem)
+    elif elem_type == "crosshatch" or elem_type == "hatch":
+        draw_crosshatch(img, draw, elem)
     elif elem_type == "path":
         draw_path(img, draw, elem)
     elif elem_type == "polygon":

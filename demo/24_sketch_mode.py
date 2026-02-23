@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Demo 24: Hand-Drawn Sketch Mode
-Shows the sketch/wobble effect on lines, rectangles, and circles
+Shows sketch/wobble effect on shapes + crosshatch shading
 """
 
 import sys
@@ -184,31 +184,112 @@ def main():
         "wobble": 0.6
     })
     
-    # Add some hand-drawn looking details
-    # Arrow pointing right
+    # === CROSSHATCH SHADING ===
     elements.append({
-        "type": "line",
-        "x1": 260, "y1": 230,
-        "x2": 290, "y2": 230,
-        "stroke": "#666666",
+        "type": "text",
+        "text": "Crosshatch Shading",
+        "x": WIDTH // 2,
+        "y": 490,
+        "font_size": 18,
+        "fill": "#666666",
+        "align": "center"
+    })
+    
+    # Light crosshatch
+    elements.append({
+        "type": "rect",
+        "x": 50, "y": 520,
+        "width": 100, "height": 60,
+        "stroke": "#333333",
         "stroke_width": 2,
         "sketch": True
     })
     elements.append({
-        "type": "line",
-        "x1": 280, "y1": 220,
-        "x2": 290, "y2": 230,
-        "stroke": "#666666",
+        "type": "crosshatch",
+        "x": 52, "y": 522,
+        "width": 96, "height": 56,
+        "spacing": 12,
+        "stroke": "#555555",
+        "stroke_width": 1
+    })
+    
+    # Medium density
+    elements.append({
+        "type": "rect",
+        "x": 180, "y": 520,
+        "width": 100, "height": 60,
+        "stroke": "#333333",
         "stroke_width": 2,
         "sketch": True
     })
     elements.append({
-        "type": "line",
-        "x1": 280, "y1": 240,
-        "x2": 290, "y2": 230,
-        "stroke": "#666666",
+        "type": "crosshatch",
+        "x": 182, "y": 522,
+        "width": 96, "height": 56,
+        "spacing": 8,
+        "stroke": "#555555",
+        "stroke_width": 1,
+        "density": 2
+    })
+    
+    # Heavy shading
+    elements.append({
+        "type": "rect",
+        "x": 310, "y": 520,
+        "width": 100, "height": 60,
+        "stroke": "#333333",
         "stroke_width": 2,
         "sketch": True
+    })
+    elements.append({
+        "type": "crosshatch",
+        "x": 312, "y": 522,
+        "width": 96, "height": 56,
+        "spacing": 6,
+        "stroke": "#333333",
+        "stroke_width": 1,
+        "density": 3
+    })
+    
+    # Single direction hatch
+    elements.append({
+        "type": "circle",
+        "cx": 500, "cy": 550,
+        "r": 35,
+        "stroke": "#333333",
+        "stroke_width": 2,
+        "fill": "#f0f0e8",
+        "sketch": True
+    })
+    elements.append({
+        "type": "crosshatch",
+        "x": 465, "y": 515,
+        "width": 70, "height": 70,
+        "spacing": 6,
+        "angle": 30,
+        "cross": False,
+        "stroke": "#666666",
+        "stroke_width": 1
+    })
+    
+    # Sketchy polygon
+    elements.append({
+        "type": "text",
+        "text": "Sketch Polygon",
+        "x": 680,
+        "y": 490,
+        "font_size": 16,
+        "fill": "#666666",
+        "align": "center"
+    })
+    elements.append({
+        "type": "polygon",
+        "points": [[680, 520], [740, 540], [720, 590], [640, 590], [620, 540]],
+        "stroke": "#333333",
+        "stroke_width": 2,
+        "fill": "#e8e0e8",
+        "sketch": True,
+        "wobble": 0.4
     })
     
     # Render
